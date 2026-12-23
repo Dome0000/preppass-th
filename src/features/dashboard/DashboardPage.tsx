@@ -1,20 +1,147 @@
 import * as React from 'react';
 import { Link } from 'react-router-dom';
-import { Badge, Button, Card, CardHeader, CardTitle, DisclaimerBanner } from '@/components/ui';
+import {
+  ArrowRight,
+  BookOpen,
+  Calendar,
+  ClipboardCheck,
+  Flame,
+  RotateCcw,
+  Sparkles,
+  Target,
+  TrendingDown,
+} from 'lucide-react';
+import {
+  Badge,
+  Button,
+  Card,
+  CardHeader,
+  CardTitle,
+  DisclaimerBanner,
+  LoadingState,
+  ProgressBar,
+} from '@/components/ui';
 import { getAllBlueprints } from '@/data/registry';
+import { isSrsCardDue } from '@/engine/srs';
+import { generateStudyPlan } from '@/engine/studyPlan';
+import { db } from '@/lib/db';
+import type {
+  ExamSessionRecord,
+  ItemHistoryRecord,
+  LessonProgressRecord,
+  SrsCardRecord,
+} from '@/lib/schema';
 import { STRINGS } from '@/lib/strings';
-import { cn, getExamAccentClasses } from '@/lib/utils';
+import { useAppStore } from '@/lib/store';
+import {
+  cn,
+  daysUntil,
+  formatDurationClock,
+  formatThaiDate,
+  getExamAccentClasses,
+  getTodayIsoDate,
+} from '@/lib/utils';
 
 export default function DashboardPage(): React.ReactElement {
-  const blueprints = getAllBlueprints();
+  const profile = useAppStore((s) => s.profile);
+  const blueprints = React.useMemo(() => getAllBlueprints(), []);
+
+  const [loading, setLoading] = React.useState(true);
+  const [sessions, setSessions] = React.useState<ExamSessionRecord[]>([]);
+  const [history, setHistory] = React.useState<ItemHistoryRecord[]>([]);
+  const [srsCards, setSrsCards] = React.useState<SrsCardRecord[]>([]);
+  const [lessonProgress, setLessonProgress] = React.useState<LessonProgressRecord[]>([]);
+
+  React.useEffect(() => {
+    let active = true;
+    void Promise.all([
+      db.sessions.toArray(),
+      db.itemHistory.toArray(),
+      db.srsCards.toArray(),
+      db.lessonProgress.toArray(),
+    ]).then(([sess, hist, srs, lessons]) => {
+      if (!active) return;
+      setSessions(sess);
+      setHistory(hist);
+      setSrsCards(srs);
+      setLessonProgress(lessons);
+      setLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (loading) return <LoadingState />;
+
+  const daysLeft = daysUntil(profile.examDate);
+  const todayPrefix = getTodayIsoDate();
+  const todayCount = history.filter((h) => {
+    const d = new Date(h.answeredAt);
+    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    return iso === todayPrefix;
+  }).length;
+  const dailyPct = Math.min(100, Math.round((todayCount / Math.max(1, profile.dailyGoal)) * 100));
+
+  const dueSrsCount = srsCards.filter((c) => isSrsCardDue(c)).length;
+  const latestInProgress = sessions
+    .filter((s) => s.status === 'in_progress')
+    .sort((a, b) => b.lastSavedAt - a.lastSavedAt)[0];
+
+  // Weakest subtopics
+  const subtopicAgg = new Map<
+    string,
+    { exam: string; subtopic: string; earned: number; possible: number; count: number }
+  >();
+  for (const h of history) {
+    const key = `${h.exam}::${h.subtopic}`;
+    const entry = subtopicAgg.get(key) ?? {
+      exam: h.exam,
+      subtopic: h.subtopic,
+      earned: 0,
+      possible: 0,
+      count: 0,
+    };
+    entry.earned += h.earned;
+    entry.possible += h.possible;
+    entry.count += 1;
+    subtopicAgg.set(key, entry);
+  }
+  const weakTopics = Array.from(subtopicAgg.values())
+    .filter((x) => x.possible > 0)
+    .map((x) => ({ ...x, pct: Math.round((x.earned / x.possible) * 100) }))
+    .sort((a, b) => a.pct - b.pct)
+    .slice(0, 4);
+
+  const studyPlan = generateStudyPlan(profile, history, blueprints);
+
+  const ringRadius = 24;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const ringOffset = ringCircumference * (1 - dailyPct / 100);
 
   return (
     <div className="space-y-6">
+      {/* Onboarding CTA Banner if not configured yet */}
+      {!profile.onboardingDone ? (
+        <Card className="border-brand/30 bg-brand-soft/45">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+            <div>
+              <p className="text-sm font-bold text-brand">{STRINGS.onboarding.title}</p>
+              <p className="mt-0.5 text-xs text-ink-muted">{STRINGS.onboarding.subtitle}</p>
+            </div>
+            <Button asChild size="sm">
+              <Link to="/onboarding">{STRINGS.common.start}</Link>
+            </Button>
+          </div>
+        </Card>
+      ) : null}
+
+      {/* Hero Greeting + Primary Actions */}
       <section className="rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <Badge variant="brand" className="mb-2">
-              {STRINGS.app.name}
+              {STRINGS.app.name} • TCAS70
             </Badge>
             <h1 className="text-2xl font-bold text-ink sm:text-3xl">
               {STRINGS.dashboard.greeting}
@@ -23,37 +150,277 @@ export default function DashboardPage(): React.ReactElement {
           </div>
           <div className="flex flex-wrap gap-2">
             <Button asChild>
-              <Link to="/mock">{STRINGS.dashboard.quickMockCta}</Link>
+              <Link to="/mock">
+                <ClipboardCheck className="h-4 w-4" />
+                {STRINGS.dashboard.quickMockCta}
+              </Link>
             </Button>
             <Button asChild variant="outline">
-              <Link to="/practice">{STRINGS.dashboard.quickPracticeCta}</Link>
+              <Link to="/practice">
+                <Target className="h-4 w-4" />
+                {STRINGS.dashboard.quickPracticeCta}
+              </Link>
             </Button>
           </div>
         </div>
       </section>
 
+      {/* Top KPI Grid: Countdown, Streak, Daily Goal Ring, SRS Due */}
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Card className="p-4">
+          <div className="flex items-center gap-2 text-xs font-medium text-ink-muted">
+            <Calendar className="h-4 w-4 text-brand" />
+            <span>{STRINGS.dashboard.countdownTitle}</span>
+          </div>
+          <p className="mt-2 text-2xl font-bold text-ink">
+            {daysLeft === null ? '—' : daysLeft > 0 ? `${daysLeft} ${STRINGS.common.days}` : '0'}
+          </p>
+          <p className="mt-0.5 text-[11px] text-ink-muted">
+            {profile.examDate
+              ? formatThaiDate(profile.examDate)
+              : STRINGS.dashboard.countdownNotSet}
+          </p>
+        </Card>
+
+        <Card className="p-4">
+          <div className="flex items-center gap-2 text-xs font-medium text-ink-muted">
+            <Flame className="h-4 w-4 text-amber-500" />
+            <span>{STRINGS.dashboard.streakLabel}</span>
+          </div>
+          <p className="mt-2 text-2xl font-bold text-ink">
+            {profile.currentStreak}{' '}
+            <span className="text-sm font-medium text-ink-muted">
+              {STRINGS.dashboard.streakUnit}
+            </span>
+          </p>
+          <p className="mt-0.5 text-[11px] text-ink-muted">
+            สูงสุด {profile.longestStreak} {STRINGS.common.days}
+          </p>
+        </Card>
+
+        <Card className="flex items-center justify-between gap-2 p-4">
+          <div>
+            <p className="text-xs font-medium text-ink-muted">{STRINGS.dashboard.dailyGoalTitle}</p>
+            <p className="mt-2 text-2xl font-bold text-ink">
+              {todayCount}
+              <span className="text-sm font-normal text-ink-muted">/{profile.dailyGoal}</span>
+            </p>
+            <p className="text-[11px] text-ink-muted">{dailyPct}%</p>
+          </div>
+          <svg width="60" height="60" viewBox="0 0 60 60" aria-hidden="true" className="shrink-0">
+            <circle
+              cx="30"
+              cy="30"
+              r={ringRadius}
+              fill="none"
+              stroke="rgb(var(--color-surface-muted))"
+              strokeWidth="6"
+            />
+            <circle
+              cx="30"
+              cy="30"
+              r={ringRadius}
+              fill="none"
+              stroke="rgb(var(--color-brand))"
+              strokeWidth="6"
+              strokeLinecap="round"
+              strokeDasharray={ringCircumference}
+              strokeDashoffset={ringOffset}
+              transform="rotate(-90 30 30)"
+            />
+          </svg>
+        </Card>
+
+        <Card className="flex flex-col justify-between p-4">
+          <div>
+            <div className="flex items-center gap-2 text-xs font-medium text-ink-muted">
+              <RotateCcw className="h-4 w-4 text-rose-500" />
+              <span>{STRINGS.dashboard.srsDueTitle}</span>
+            </div>
+            <p className="mt-2 text-2xl font-bold text-ink">
+              {dueSrsCount}{' '}
+              <span className="text-sm font-normal text-ink-muted">{STRINGS.common.items}</span>
+            </p>
+          </div>
+          <Link
+            to="/review"
+            className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline"
+          >
+            {dueSrsCount > 0 ? STRINGS.dashboard.srsGoCta : STRINGS.common.viewAll}
+            <ArrowRight className="h-3 w-3" />
+          </Link>
+        </Card>
+      </section>
+
+      {/* Continue where you left off */}
+      {latestInProgress ? (
+        <Card className="border-brand/40 bg-brand-soft/30">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+            <div>
+              <Badge variant="brand">{STRINGS.dashboard.continueTitle}</Badge>
+              <h2 className="mt-1.5 text-base font-bold text-ink">{latestInProgress.titleTh}</h2>
+              <p className="text-xs text-ink-muted">
+                ตอบไปแล้ว {Object.keys(latestInProgress.answers).length}/
+                {latestInProgress.questionIds.length} {STRINGS.common.items}
+                {latestInProgress.remainingSec !== null
+                  ? ` • เหลือเวลา ${formatDurationClock(latestInProgress.remainingSec)}`
+                  : ''}
+              </p>
+            </div>
+            <Button asChild>
+              <Link to={`/mock/run/${latestInProgress.id}`}>
+                {STRINGS.dashboard.continueMockCta}
+              </Link>
+            </Button>
+          </div>
+        </Card>
+      ) : null}
+
+      {/* Per-Exam Progress */}
       <section className="space-y-3">
-        <h2 className="text-lg font-semibold text-ink">{STRINGS.dashboard.progressByExam}</h2>
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-bold text-ink">{STRINGS.dashboard.progressByExam}</h2>
+          <Link to="/settings" className="text-xs font-semibold text-brand hover:underline">
+            ปรับวิชาเป้าหมาย
+          </Link>
+        </div>
+
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {blueprints.map((bp) => {
             const accent = getExamAccentClasses(bp.accentToken);
+            const examHist = history.filter((h) => h.exam === bp.exam);
+            const earned = examHist.reduce((s, x) => s + x.earned, 0);
+            const possible = examHist.reduce((s, x) => s + x.possible, 0);
+            const accuracyPct = possible > 0 ? Math.round((earned / possible) * 100) : 0;
+            const lessonsDone = lessonProgress.filter((l) => l.exam === bp.exam).length;
+            const latestMock = sessions
+              .filter((s) => s.exam === bp.exam && s.status === 'completed' && s.scoreSummary)
+              .sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0))[0];
+            const target = profile.targetScores[bp.exam] ?? Math.round(bp.maxScore * 0.7);
+
             return (
-              <Card key={bp.exam} className={cn('border-l-4', accent.border)}>
-                <CardHeader>
-                  <div>
-                    <Badge examAccent={bp.accentToken}>{bp.code}</Badge>
-                    <CardTitle className="mt-2">{bp.titleTh}</CardTitle>
-                    <p className="text-xs text-ink-muted">{bp.titleEn}</p>
+              <Card
+                key={bp.exam}
+                className={cn('flex flex-col justify-between border-l-4', accent.border)}
+              >
+                <div>
+                  <CardHeader>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <Badge examAccent={bp.accentToken}>{bp.code}</Badge>
+                        {profile.targetExams.includes(bp.exam) ? (
+                          <Badge variant="brand">วิชาเป้าหมาย</Badge>
+                        ) : null}
+                      </div>
+                      <CardTitle className="mt-2">{bp.titleTh}</CardTitle>
+                      <p className="text-xs text-ink-muted">
+                        {bp.totalItems} {STRINGS.common.items} • {bp.totalTimeMin}{' '}
+                        {STRINGS.common.minutes}
+                      </p>
+                    </div>
+                  </CardHeader>
+
+                  <div className="space-y-2 text-xs">
+                    <div className="flex justify-between text-ink-muted">
+                      <span>{STRINGS.dashboard.avgAccuracy}</span>
+                      <span className="font-semibold text-ink">
+                        {possible > 0 ? `${accuracyPct}% (${examHist.length} ข้อ)` : 'ยังไม่เริ่ม'}
+                      </span>
+                    </div>
+                    <ProgressBar value={accuracyPct} barClassName={accent.bar} label={bp.code} />
+
+                    <div className="flex justify-between pt-1 text-[11px] text-ink-muted">
+                      <span>
+                        {STRINGS.dashboard.lessonsDone}: {lessonsDone}
+                      </span>
+                      <span>
+                        {latestMock?.scoreSummary
+                          ? `Mock ล่าสุด: ${latestMock.scoreSummary.officialScore}/${latestMock.scoreSummary.officialMaxScore}`
+                          : `เป้า: ${target}/${bp.maxScore}`}
+                      </span>
+                    </div>
                   </div>
-                </CardHeader>
-                <p className="text-xs text-ink-muted">
-                  {bp.totalItems} {STRINGS.common.items} • {bp.totalTimeMin}{' '}
-                  {STRINGS.common.minutes} • {bp.maxScore} {STRINGS.common.points}
-                </p>
+                </div>
+
+                <div className="mt-4 flex gap-2 border-t border-border pt-3">
+                  <Button asChild variant="outline" size="sm" className="flex-1">
+                    <Link to={`/learn?exam=${bp.exam}`}>
+                      <BookOpen className="h-3.5 w-3.5" />
+                      {STRINGS.nav.learn}
+                    </Link>
+                  </Button>
+                  <Button asChild variant="secondary" size="sm" className="flex-1">
+                    <Link to={`/practice?exam=${bp.exam}`}>
+                      <Target className="h-3.5 w-3.5" />
+                      {STRINGS.nav.practice}
+                    </Link>
+                  </Button>
+                </div>
               </Card>
             );
           })}
         </div>
+      </section>
+
+      {/* Weakest Topics + Auto Study Plan */}
+      <section className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <TrendingDown className="h-5 w-5 text-rose-500" />
+              {STRINGS.dashboard.weakTopicsTitle}
+            </CardTitle>
+          </CardHeader>
+          {weakTopics.length === 0 ? (
+            <p className="text-sm text-ink-muted">{STRINGS.dashboard.weakTopicsEmpty}</p>
+          ) : (
+            <div className="space-y-3">
+              {weakTopics.map((w) => (
+                <div
+                  key={`${w.exam}-${w.subtopic}`}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-muted/40 p-3"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-ink">
+                      {w.exam.toUpperCase()} • {w.subtopic}
+                    </p>
+                    <p className="text-xs text-ink-muted">
+                      ความแม่นยำ {w.pct}% ({w.count} {STRINGS.common.items})
+                    </p>
+                  </div>
+                  <Button asChild size="sm" variant="outline">
+                    <Link to={`/practice?exam=${w.exam}`}>{STRINGS.dashboard.practiceWeakCta}</Link>
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Sparkles className="h-5 w-5 text-brand" />
+              {STRINGS.dashboard.studyPlanTitle}
+            </CardTitle>
+          </CardHeader>
+          <div className="space-y-2.5">
+            {studyPlan.map((plan, idx) => (
+              <div
+                key={`${plan.exam}-${idx}`}
+                className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-muted/40 p-3"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-ink">{plan.focusLabelTh}</p>
+                  <p className="text-xs text-ink-muted">{plan.reasonTh}</p>
+                </div>
+                <Button asChild size="sm" variant="secondary">
+                  <Link to={plan.actionPath}>{STRINGS.common.start}</Link>
+                </Button>
+              </div>
+            ))}
+          </div>
+        </Card>
       </section>
 
       <DisclaimerBanner />
