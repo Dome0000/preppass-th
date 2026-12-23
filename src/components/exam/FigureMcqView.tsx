@@ -3,7 +3,7 @@ import { Maximize2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogTrigger } from '@/components/ui';
 import type { FigureMcqQuestion, QuestionAnswer } from '@/lib/schema';
 import { STRINGS } from '@/lib/strings';
-import { sanitizeSvg } from '@/lib/utils';
+import { sanitizeSvg } from '@/lib/sanitize';
 import { McqChoices } from './McqView';
 import { RichText } from './RichText';
 

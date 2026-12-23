@@ -1,7 +1,8 @@
 import * as React from 'react';
 import { CheckCircle2, XCircle } from 'lucide-react';
 import type { Choice } from '@/lib/schema';
-import { cn, sanitizeSvg } from '@/lib/utils';
+import { sanitizeSvg } from '@/lib/sanitize';
+import { cn } from '@/lib/utils';
 import { RichText } from './RichText';
 
 export interface McqChoicesProps {

@@ -22,26 +22,7 @@ jobs:
       - run: npm run validate:content
       - run: npm run build
       - name: Check initial JS gzip size (< 200 KB)
-        run: |
-          node -e '
-            const fs = require("fs");
-            const zlib = require("zlib");
-            const path = require("path");
-            const html = fs.readFileSync("dist/index.html", "utf8");
-            const scripts = [...html.matchAll(/(?:src|href)="\.?\/?(?:preppass-th\/)?(assets\/[^"]+\.js)"/g)].map(m => m[1]);
-            const unique = [...new Set(scripts)];
-            let total = 0;
-            for (const f of unique) {
-              const gz = zlib.gzipSync(fs.readFileSync(path.join("dist", f))).length;
-              total += gz;
-              console.log(`${f}: ${(gz/1024).toFixed(2)} KB gz`);
-            }
-            console.log(`Total initial JS: ${(total/1024).toFixed(2)} KB gz`);
-            if (total > 200 * 1024) {
-              console.error("Exceeded 200 KB gzip initial JS budget!");
-              process.exit(1);
-            }
-          '
+        run: node scripts/check-bundle.mjs
 
   e2e:
     runs-on: ubuntu-latest

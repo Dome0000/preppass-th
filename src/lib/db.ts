@@ -1,14 +1,13 @@
 import Dexie, { type Table } from 'dexie';
-import {
-  BackupPayloadSchema,
-  type BackupPayload,
-  type BookmarkRecord,
-  type ExamSessionRecord,
-  type ItemHistoryRecord,
-  type LessonProgressRecord,
-  type SrsCardRecord,
-  type UserProfile,
-  type UserSettings,
+import type {
+  BackupPayload,
+  BookmarkRecord,
+  ExamSessionRecord,
+  ItemHistoryRecord,
+  LessonProgressRecord,
+  SrsCardRecord,
+  UserProfile,
+  UserSettings,
 } from './schema';
 import { getTodayIsoDate } from './utils';
 
@@ -16,7 +15,7 @@ export const DEFAULT_PROFILE: UserProfile = {
   id: 'default',
   onboardingDone: false,
   targetExams: ['tgat1', 'tgat2', 'tgat3'],
-  examDate: '2026-12-12',
+  examDate: '2027-12-12',
   dailyGoal: 20,
   targetScores: {
     tgat1: 70,
@@ -130,6 +129,7 @@ export async function exportAllData(): Promise<BackupPayload> {
 }
 
 export async function importAllData(rawJson: string): Promise<void> {
+  const { BackupPayloadSchema } = await import('./schema');
   const parsedJson: unknown = JSON.parse(rawJson);
   const payload = BackupPayloadSchema.parse(parsedJson);
 

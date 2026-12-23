@@ -115,7 +115,9 @@ export function QuestionRenderer({
               </p>
               <ul className="list-disc space-y-0.5 pl-4 text-xs text-ink-muted">
                 {question.tips.map((tip, i) => (
-                  <li key={i}>{tip}</li>
+                  <li key={i}>
+                    <RichText text={tip} />
+                  </li>
                 ))}
               </ul>
             </div>

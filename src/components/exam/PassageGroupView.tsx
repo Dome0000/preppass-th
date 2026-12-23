@@ -2,7 +2,7 @@ import * as React from 'react';
 import { ChevronDown, ChevronUp, FileText } from 'lucide-react';
 import type { PassageGroupQuestion, QuestionAnswer } from '@/lib/schema';
 import { STRINGS } from '@/lib/strings';
-import { sanitizeSvg } from '@/lib/utils';
+import { sanitizeSvg } from '@/lib/sanitize';
 import { McqChoices } from './McqView';
 import { RichText } from './RichText';
 

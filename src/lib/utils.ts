@@ -1,5 +1,4 @@
 import { clsx, type ClassValue } from 'clsx';
-import DOMPurify from 'dompurify';
 import { twMerge } from 'tailwind-merge';
 import type { AccentToken } from './schema';
 
@@ -74,14 +73,6 @@ export function computeEstimatedTScore(
   const tScore = Math.max(0, Math.min(100, Number((50 + 10 * z).toFixed(2))));
   const percentile = Math.max(1, Math.min(99, Math.round(normalCdf(z) * 100)));
   return { tScore, percentile };
-}
-
-export function sanitizeSvg(svg: string): string {
-  return DOMPurify.sanitize(svg, {
-    USE_PROFILES: { svg: true, svgFilters: true },
-    FORBID_TAGS: ['script', 'foreignObject'],
-    FORBID_ATTR: ['onload', 'onerror', 'onclick'],
-  });
 }
 
 export function getExamAccentClasses(token: AccentToken): {

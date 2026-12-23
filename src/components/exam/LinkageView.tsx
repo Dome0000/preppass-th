@@ -355,11 +355,11 @@ export function LinkageView({
         {/* Interactive Code Grid & Statement Picker */}
         <div className="space-y-4">
           {/* Statement chips selector */}
-          <div className="rounded-2xl border border-border bg-surface p-4">
+          <div className="min-w-0 rounded-2xl border border-border bg-surface p-4">
             <p className="mb-2.5 text-xs font-semibold text-ink-muted">
               {STRINGS.linkage.selectStatement}
             </p>
-            <div className="grid max-h-56 gap-1.5 overflow-y-auto pr-1">
+            <div className="grid max-h-56 gap-1.5 overflow-x-hidden overflow-y-auto pr-1">
               {question.statements.map((st) => {
                 const given = linksMap[st.code] ?? [];
                 const expected = question.answerKey[st.code] ?? [];
