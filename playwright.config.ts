@@ -24,7 +24,10 @@ export default defineConfig({
     },
     {
       name: 'iphone-13',
-      use: { ...devices['iPhone 13'] },
+      use: {
+        ...devices['iPhone 13'],
+        ...(process.platform === 'win32' ? { browserName: 'chromium' as const } : {}),
+      },
     },
   ],
 });

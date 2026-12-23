@@ -361,7 +361,12 @@ export default function MockRunnerPage(): React.ReactElement {
               <LayoutGrid className="h-4 w-4" />
             </Button>
 
-            <Button size="sm" onClick={() => setSubmitOpen(true)} disabled={submitting}>
+            <Button
+              size="sm"
+              aria-label={STRINGS.mock.submitExamCta}
+              onClick={() => setSubmitOpen(true)}
+              disabled={submitting}
+            >
               <CheckCircle2 className="h-4 w-4" />
               <span className="hidden sm:inline">{STRINGS.mock.submitExamCta}</span>
             </Button>
@@ -408,7 +413,7 @@ export default function MockRunnerPage(): React.ReactElement {
             </Button>
           </div>
 
-          <div className="rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-6">
+          <div className="min-w-0 rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-6">
             <QuestionRenderer
               question={currentQuestion}
               answer={session.answers[currentQuestion.id]}

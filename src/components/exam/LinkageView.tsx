@@ -314,7 +314,7 @@ export function LinkageView({
             setErrorMsg(null);
           }}
           className={cn(
-            'mx-0.5 inline-flex items-baseline gap-1 rounded-md border px-1.5 py-0.5 text-left font-medium transition',
+            'mx-0.5 inline rounded-md border px-1.5 py-0.5 text-left font-medium transition',
             isSelected
               ? 'border-brand bg-brand text-white shadow-sm'
               : hasAnswer
@@ -322,7 +322,7 @@ export function LinkageView({
                 : 'border-rose-200 bg-rose-50/70 text-rose-900 hover:border-brand dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200',
           )}
         >
-          <span className="text-[11px] font-bold opacity-85">{code}</span>
+          <span className="mr-1 text-[11px] font-bold opacity-85">{code}</span>
           <span>{phrase}</span>
         </button>,
       );
@@ -346,20 +346,20 @@ export function LinkageView({
 
       <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
         {/* Passage Panel */}
-        <div className="rounded-2xl border border-border bg-surface p-4 lg:sticky lg:top-20 lg:max-h-[72vh] lg:overflow-y-auto">
+        <div className="min-w-0 rounded-2xl border border-border bg-surface p-4 lg:sticky lg:top-20 lg:max-h-[72vh] lg:overflow-y-auto">
           <h3 className="mb-1 text-base font-bold text-ink">{question.passageTitle}</h3>
           <p className="mb-3 text-xs text-ink-muted">{STRINGS.linkage.passageHighlightHint}</p>
           <div className="reading-prose whitespace-pre-line text-ink">{renderMarkedPassage()}</div>
         </div>
 
         {/* Interactive Code Grid & Statement Picker */}
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           {/* Statement chips selector */}
           <div className="min-w-0 rounded-2xl border border-border bg-surface p-4">
             <p className="mb-2.5 text-xs font-semibold text-ink-muted">
               {STRINGS.linkage.selectStatement}
             </p>
-            <div className="grid max-h-56 gap-1.5 overflow-x-hidden overflow-y-auto pr-1">
+            <div className="grid max-h-56 grid-cols-1 gap-1.5 overflow-x-hidden overflow-y-auto pr-1">
               {question.statements.map((st) => {
                 const given = linksMap[st.code] ?? [];
                 const expected = question.answerKey[st.code] ?? [];
@@ -373,7 +373,7 @@ export function LinkageView({
                       setErrorMsg(null);
                     }}
                     className={cn(
-                      'flex min-h-[44px] items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm transition',
+                      'flex min-h-[44px] w-full min-w-0 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm transition',
                       isActive
                         ? 'border-brand bg-brand-soft/60 ring-1 ring-brand'
                         : 'border-border bg-surface hover:bg-surface-muted/60',
@@ -435,13 +435,13 @@ export function LinkageView({
                 )}
               </div>
 
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <label className="block text-xs font-medium text-ink-muted">
+              <div className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2">
+                <label className="block min-w-0 text-xs font-medium text-ink-muted">
                   {STRINGS.linkage.targetLabel}
                   <select
                     value={targetCode}
                     onChange={(e) => setTargetCode(e.target.value)}
-                    className="mt-1 min-h-[44px] w-full rounded-xl border border-border bg-paper px-3 text-sm text-ink"
+                    className="mt-1 min-h-[44px] w-full max-w-full rounded-xl border border-border bg-paper px-3 text-sm text-ink"
                   >
                     {question.statements.map((st) => (
                       <option key={st.code} value={st.code} disabled={st.code === activeCode}>
@@ -451,12 +451,12 @@ export function LinkageView({
                   </select>
                 </label>
 
-                <label className="block text-xs font-medium text-ink-muted">
+                <label className="block min-w-0 text-xs font-medium text-ink-muted">
                   {STRINGS.linkage.relationLabel}
                   <select
                     value={relation}
                     onChange={(e) => setRelation(e.target.value as 'A' | 'D' | 'F')}
-                    className="mt-1 min-h-[44px] w-full rounded-xl border border-border bg-paper px-3 text-sm text-ink"
+                    className="mt-1 min-h-[44px] w-full max-w-full rounded-xl border border-border bg-paper px-3 text-sm text-ink"
                   >
                     <option value="A">{STRINGS.linkage.codeA}</option>
                     <option value="D">{STRINGS.linkage.codeD}</option>

@@ -388,7 +388,12 @@ export default function DashboardPage(): React.ReactElement {
                       ความแม่นยำ {w.pct}% ({w.count} {STRINGS.common.items})
                     </p>
                   </div>
-                  <Button asChild size="sm" variant="outline">
+                  <Button
+                    asChild
+                    size="sm"
+                    variant="outline"
+                    className="shrink-0 whitespace-nowrap"
+                  >
                     <Link to={`/practice?exam=${w.exam}`}>{STRINGS.dashboard.practiceWeakCta}</Link>
                   </Button>
                 </div>
@@ -414,7 +419,12 @@ export default function DashboardPage(): React.ReactElement {
                   <p className="text-sm font-semibold text-ink">{plan.focusLabelTh}</p>
                   <p className="text-xs text-ink-muted">{plan.reasonTh}</p>
                 </div>
-                <Button asChild size="sm" variant="secondary">
+                <Button
+                  asChild
+                  size="sm"
+                  variant="secondary"
+                  className="shrink-0 whitespace-nowrap"
+                >
                   <Link to={plan.actionPath}>{STRINGS.common.start}</Link>
                 </Button>
               </div>

@@ -34,10 +34,13 @@ test.describe('PrepPass TH Core E2E Flows', () => {
     await page.getByRole('button', { name: 'ส่งข้อสอบ' }).first().click();
     await page.getByRole('button', { name: 'ยืนยันส่งข้อสอบ' }).click();
 
-    // Verify Results Page
+    // Verify Results Page (scaled score, official score, explanations)
     await expect(page).toHaveURL(/\/results\/sess-/);
     await expect(page.getByRole('heading', { name: 'สรุปผลคะแนนและการวิเคราะห์' })).toBeVisible();
     await expect(page.getByTestId('result-scaled-score')).toContainText('/ 100');
+    await expect(page.getByText('คะแนนตามเกณฑ์วิชา')).toBeVisible();
+    await expect(page.getByText('เฉลยละเอียดทุกข้อ')).toBeVisible();
+    await expect(page.getByText('เฉลยและคำอธิบายละเอียด').first()).toBeVisible();
   });
 
   test('auto-submits mock when time expires', async ({ page }) => {
@@ -75,7 +78,15 @@ test.describe('PrepPass TH Core E2E Flows', () => {
 
   test('has zero horizontal overflow at 320px width across core pages', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 740 });
-    for (const route of ['/', '/learn', '/practice', '/mock', '/review', '/settings']) {
+    for (const route of [
+      '/',
+      '/onboarding',
+      '/learn',
+      '/practice',
+      '/mock',
+      '/review',
+      '/settings',
+    ]) {
       await page.goto(route);
       await page.waitForLoadState('networkidle');
       const overflow = await page.evaluate(

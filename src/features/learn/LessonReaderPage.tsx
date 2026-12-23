@@ -204,7 +204,7 @@ export default function LessonReaderPage(): React.ReactElement {
       </div>
 
       {/* Markdown Body */}
-      <Card>
+      <Card className="overflow-x-auto">
         <div
           className="reading-prose text-ink"
           dangerouslySetInnerHTML={{ __html: sanitizedHtml }}
@@ -219,7 +219,7 @@ export default function LessonReaderPage(): React.ReactElement {
             <p className="text-sm text-ink-muted">{STRINGS.learn.checkQuizDesc}</p>
           </div>
           {quizQuestions.map((q, idx) => (
-            <Card key={q.id}>
+            <Card key={q.id} className="min-w-0 overflow-hidden">
               <div className="mb-3 flex items-center gap-2">
                 <Badge variant="brand">
                   {STRINGS.common.items} {idx + 1}/{quizQuestions.length}
