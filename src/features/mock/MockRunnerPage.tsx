@@ -1,7 +1,543 @@
 import * as React from 'react';
-import { EmptyState } from '@/components/ui';
+import { useNavigate, useParams } from 'react-router-dom';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Clock,
+  Flag,
+  LayoutGrid,
+  LogOut,
+  X,
+} from 'lucide-react';
+import { QuestionPalette, QuestionRenderer } from '@/components/exam';
+import { Badge, Button, Dialog, DialogContent, ErrorState, LoadingState } from '@/components/ui';
+import { loadAllExamContents } from '@/data/registry';
+import { isQuestionAnswered } from '@/engine/scoring';
+import { finalizeAndPersistSession } from '@/engine/sessionPersistence';
+import { computeRemainingSeconds, isFiveMinuteWarning, isTimeUp } from '@/engine/timer';
+import { db } from '@/lib/db';
+import type { ExamSessionRecord, Question, QuestionAnswer } from '@/lib/schema';
 import { STRINGS } from '@/lib/strings';
+import { cn, formatDurationClock } from '@/lib/utils';
 
 export default function MockRunnerPage(): React.ReactElement {
-  return <EmptyState title={STRINGS.mock.focusHeaderTitle} description={STRINGS.mock.subtitle} />;
+  const { sessionId } = useParams<{ sessionId: string }>();
+  const navigate = useNavigate();
+
+  const [session, setSession] = React.useState<ExamSessionRecord | null>(null);
+  const [questions, setQuestions] = React.useState<Question[]>([]);
+  const [remainingSec, setRemainingSec] = React.useState<number | null>(null);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState<string | null>(null);
+  const [paletteOpen, setPaletteOpen] = React.useState(false);
+  const [submitOpen, setSubmitOpen] = React.useState(false);
+  const [exitOpen, setExitOpen] = React.useState(false);
+  const [submitting, setSubmitting] = React.useState(false);
+  const [srAnnouncement, setSrAnnouncement] = React.useState('');
+
+  const sessionRef = React.useRef<ExamSessionRecord | null>(null);
+  const questionsRef = React.useRef<Question[]>([]);
+  const itemEnteredAtRef = React.useRef<number>(Date.now());
+  const submittedRef = React.useRef(false);
+  const announcedMilestonesRef = React.useRef<Set<number>>(new Set());
+
+  sessionRef.current = session;
+  questionsRef.current = questions;
+
+  // Load session + questions + compute drift-corrected remaining time
+  React.useEffect(() => {
+    let active = true;
+    async function load() {
+      if (!sessionId) {
+        setError(STRINGS.common.errorGeneric);
+        setLoading(false);
+        return;
+      }
+      const record = await db.sessions.get(sessionId);
+      if (!record) {
+        setError(STRINGS.common.errorGeneric);
+        setLoading(false);
+        return;
+      }
+      if (record.status === 'completed') {
+        navigate(`/results/${record.id}`, { replace: true });
+        return;
+      }
+
+      const allPacks = await loadAllExamContents();
+      const qMap = new Map<string, Question>();
+      for (const pack of allPacks) {
+        for (const q of pack.practice) qMap.set(q.id, q);
+        for (const mockSet of Object.values(pack.mocks)) {
+          for (const q of mockSet.questions) qMap.set(q.id, q);
+        }
+      }
+
+      const orderedQuestions = record.questionIds
+        .map((id) => qMap.get(id))
+        .filter((q): q is Question => Boolean(q));
+
+      if (!active) return;
+
+      const restoredRemaining =
+        record.remainingSec !== null
+          ? computeRemainingSeconds(record.remainingSec, record.lastSavedAt, Date.now())
+          : null;
+
+      const hydratedRecord: ExamSessionRecord = {
+        ...record,
+        remainingSec: restoredRemaining,
+        lastSavedAt: Date.now(),
+      };
+      await db.sessions.put(hydratedRecord);
+
+      setSession(hydratedRecord);
+      setQuestions(orderedQuestions);
+      setRemainingSec(restoredRemaining);
+      itemEnteredAtRef.current = Date.now();
+      setLoading(false);
+    }
+
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [sessionId, navigate]);
+
+  const flushItemTime = React.useCallback((curr: ExamSessionRecord): ExamSessionRecord => {
+    const now = Date.now();
+    const elapsed = Math.max(0, now - itemEnteredAtRef.current);
+    itemEnteredAtRef.current = now;
+    const activeQId = curr.questionIds[curr.currentIndex];
+    if (!activeQId) return { ...curr, lastSavedAt: now };
+    return {
+      ...curr,
+      lastSavedAt: now,
+      perItemMs: {
+        ...curr.perItemMs,
+        [activeQId]: (curr.perItemMs[activeQId] ?? 0) + elapsed,
+      },
+    };
+  }, []);
+
+  const persistSession = React.useCallback((next: ExamSessionRecord) => {
+    setSession(next);
+    void db.sessions.put(next);
+  }, []);
+
+  const handleFinalizeSubmit = React.useCallback(async () => {
+    if (submittedRef.current || !sessionRef.current) return;
+    submittedRef.current = true;
+    setSubmitting(true);
+    const flushed = flushItemTime({
+      ...sessionRef.current,
+      remainingSec: remainingSec ?? sessionRef.current.remainingSec,
+    });
+    const { completedSession } = await finalizeAndPersistSession(flushed, questionsRef.current);
+    navigate(`/results/${completedSession.id}`, { replace: true });
+  }, [flushItemTime, navigate, remainingSec]);
+
+  // Drift-corrected wall-clock interval
+  React.useEffect(() => {
+    if (loading || !session || session.remainingSec === null) return;
+
+    const interval = window.setInterval(() => {
+      const curr = sessionRef.current;
+      if (!curr || curr.remainingSec === null) return;
+      const nextRem = computeRemainingSeconds(curr.remainingSec, curr.lastSavedAt, Date.now());
+      setRemainingSec(nextRem);
+
+      // Accessible screen-reader milestone announcements
+      for (const milestone of [900, 300, 60]) {
+        if (
+          nextRem <= milestone &&
+          nextRem > milestone - 3 &&
+          !announcedMilestonesRef.current.has(milestone)
+        ) {
+          announcedMilestonesRef.current.add(milestone);
+          setSrAnnouncement(`${Math.ceil(milestone / 60)} ${STRINGS.common.minutes}`);
+        }
+      }
+
+      if (isTimeUp(nextRem)) {
+        window.clearInterval(interval);
+        void handleFinalizeSubmit();
+      }
+    }, 1000);
+
+    return () => window.clearInterval(interval);
+  }, [loading, session, handleFinalizeSubmit]);
+
+  // Periodic autosave & visibilitychange persistence
+  React.useEffect(() => {
+    const saveNow = () => {
+      const curr = sessionRef.current;
+      if (!curr || submittedRef.current) return;
+      const nextRem =
+        curr.remainingSec !== null
+          ? computeRemainingSeconds(curr.remainingSec, curr.lastSavedAt, Date.now())
+          : null;
+      const updated = flushItemTime({ ...curr, remainingSec: nextRem });
+      sessionRef.current = updated;
+      void db.sessions.put(updated);
+    };
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') saveNow();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('beforeunload', saveNow);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('beforeunload', saveNow);
+    };
+  }, [flushItemTime]);
+
+  const currentQuestion = session ? questions[session.currentIndex] : undefined;
+
+  const handleAnswerChange = React.useCallback(
+    (answer: QuestionAnswer) => {
+      const curr = sessionRef.current;
+      const q = curr ? questionsRef.current[curr.currentIndex] : undefined;
+      if (!curr || !q) return;
+      const nextRem =
+        curr.remainingSec !== null
+          ? computeRemainingSeconds(curr.remainingSec, curr.lastSavedAt, Date.now())
+          : null;
+      const updated = flushItemTime({
+        ...curr,
+        remainingSec: nextRem,
+        answers: { ...curr.answers, [q.id]: answer },
+      });
+      persistSession(updated);
+    },
+    [flushItemTime, persistSession],
+  );
+
+  const handleToggleFlag = React.useCallback(() => {
+    const curr = sessionRef.current;
+    const q = curr ? questionsRef.current[curr.currentIndex] : undefined;
+    if (!curr || !q) return;
+    const exists = curr.flaggedIds.includes(q.id);
+    const nextFlags = exists
+      ? curr.flaggedIds.filter((id) => id !== q.id)
+      : [...curr.flaggedIds, q.id];
+    const nextRem =
+      curr.remainingSec !== null
+        ? computeRemainingSeconds(curr.remainingSec, curr.lastSavedAt, Date.now())
+        : null;
+    persistSession(flushItemTime({ ...curr, remainingSec: nextRem, flaggedIds: nextFlags }));
+  }, [flushItemTime, persistSession]);
+
+  const handleJump = React.useCallback(
+    (index: number) => {
+      const curr = sessionRef.current;
+      if (!curr) return;
+      const clamped = Math.max(0, Math.min(questionsRef.current.length - 1, index));
+      const nextRem =
+        curr.remainingSec !== null
+          ? computeRemainingSeconds(curr.remainingSec, curr.lastSavedAt, Date.now())
+          : null;
+      persistSession(flushItemTime({ ...curr, remainingSec: nextRem, currentIndex: clamped }));
+      setPaletteOpen(false);
+    },
+    [flushItemTime, persistSession],
+  );
+
+  // Keyboard shortcuts: 1-5 select choice, F flag, ArrowLeft/ArrowRight navigate
+  React.useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      const curr = sessionRef.current;
+      const q = curr ? questionsRef.current[curr.currentIndex] : undefined;
+      if (!curr || !q) return;
+
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        handleJump(curr.currentIndex + 1);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        handleJump(curr.currentIndex - 1);
+      } else if (e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        handleToggleFlag();
+      } else if (/^[1-5]$/.test(e.key)) {
+        const idx = Number(e.key) - 1;
+        if (q.type === 'mcq' || q.type === 'figure-mcq') {
+          const choice = q.choices[idx];
+          if (choice) handleAnswerChange({ kind: 'single', choiceId: choice.id });
+        } else if (q.type === 'weighted-sjt' && !q.multiSelect) {
+          const choice = q.choices[idx];
+          if (choice) handleAnswerChange({ kind: 'single', choiceId: choice.id });
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleAnswerChange, handleJump, handleToggleFlag]);
+
+  if (loading) return <LoadingState />;
+  if (error || !session || !currentQuestion) {
+    return (
+      <div className="mx-auto max-w-lg px-4 py-12">
+        <ErrorState
+          message={error ?? STRINGS.common.errorGeneric}
+          onRetry={() => navigate('/mock')}
+        />
+      </div>
+    );
+  }
+
+  const fiveMinWarn = isFiveMinuteWarning(remainingSec, session.timeLimitSec);
+  const timeUpNow = isTimeUp(remainingSec);
+  const isFlagged = session.flaggedIds.includes(currentQuestion.id);
+  const answeredCount = questions.filter((q) =>
+    isQuestionAnswered(q, session.answers[q.id]),
+  ).length;
+  const unansweredCount = questions.length - answeredCount;
+
+  return (
+    <div className="flex min-h-screen flex-col bg-paper">
+      {/* Screen-reader milestone announcements */}
+      <div className="sr-only" aria-live="polite" role="status">
+        {srAnnouncement}
+      </div>
+
+      {/* Sticky Focus Header */}
+      <header className="sticky top-0 z-30 border-b border-border bg-surface/95 px-3 py-2.5 backdrop-blur sm:px-6">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={STRINGS.mock.exitMockBtn}
+              onClick={() => setExitOpen(true)}
+            >
+              <LogOut className="h-4 w-4" />
+            </Button>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-bold text-ink">{session.titleTh}</p>
+              <p className="text-[11px] text-ink-muted">
+                {STRINGS.common.items} {session.currentIndex + 1} / {questions.length} •{' '}
+                {STRINGS.mock.autosaved}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {remainingSec !== null ? (
+              <div
+                data-testid="mock-timer"
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 font-mono text-sm font-bold',
+                  fiveMinWarn || timeUpNow
+                    ? 'border-rose-400 bg-rose-50 text-rose-700 dark:border-rose-700 dark:bg-rose-950/60 dark:text-rose-200'
+                    : 'border-border bg-surface-muted text-ink',
+                )}
+              >
+                <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{formatDurationClock(remainingSec)}</span>
+              </div>
+            ) : null}
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setPaletteOpen((o) => !o)}
+              aria-label={STRINGS.mock.paletteTitle}
+              className="lg:hidden"
+            >
+              <LayoutGrid className="h-4 w-4" />
+            </Button>
+
+            <Button size="sm" onClick={() => setSubmitOpen(true)} disabled={submitting}>
+              <CheckCircle2 className="h-4 w-4" />
+              <span className="hidden sm:inline">{STRINGS.mock.submitExamCta}</span>
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      {/* Warning Banners */}
+      {timeUpNow ? (
+        <div
+          role="alert"
+          className="bg-rose-600 px-4 py-2 text-center text-sm font-semibold text-white"
+        >
+          {STRINGS.mock.timeUpBanner}
+        </div>
+      ) : fiveMinWarn ? (
+        <div
+          role="alert"
+          className="flex items-center justify-center gap-2 bg-amber-500 px-4 py-2 text-center text-xs font-semibold text-slate-950 sm:text-sm"
+        >
+          <AlertTriangle className="h-4 w-4 shrink-0" />
+          <span>{STRINGS.mock.fiveMinWarning}</span>
+        </div>
+      ) : null}
+
+      {/* Exam Body + Desktop Palette Sidebar */}
+      <div className="mx-auto grid w-full max-w-6xl flex-1 gap-6 px-4 py-5 sm:px-6 lg:grid-cols-[1fr_270px]">
+        <div className="min-w-0 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="brand">
+                {STRINGS.common.items} {session.currentIndex + 1}
+              </Badge>
+              <Badge>{STRINGS.common.questionTypes[currentQuestion.type]}</Badge>
+            </div>
+            <Button
+              variant={isFlagged ? 'secondary' : 'outline'}
+              size="sm"
+              onClick={handleToggleFlag}
+              aria-pressed={isFlagged}
+            >
+              <Flag className={cn('h-4 w-4', isFlagged && 'fill-amber-400 text-amber-500')} />
+              <span>{isFlagged ? STRINGS.mock.flagged : STRINGS.mock.flagForReview}</span>
+            </Button>
+          </div>
+
+          <div className="rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-6">
+            <QuestionRenderer
+              question={currentQuestion}
+              answer={session.answers[currentQuestion.id]}
+              showShortcutHints
+              onChange={handleAnswerChange}
+            />
+          </div>
+
+          {/* Navigation Controls */}
+          <div className="flex items-center justify-between gap-3 pt-2">
+            <Button
+              variant="outline"
+              disabled={session.currentIndex === 0}
+              onClick={() => handleJump(session.currentIndex - 1)}
+            >
+              <ArrowLeft className="h-4 w-4" />
+              {STRINGS.common.previous}
+            </Button>
+
+            <p className="hidden text-xs text-ink-muted md:block">{STRINGS.mock.shortcutsHint}</p>
+
+            {session.currentIndex < questions.length - 1 ? (
+              <Button onClick={() => handleJump(session.currentIndex + 1)}>
+                {STRINGS.common.next}
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+            ) : (
+              <Button onClick={() => setSubmitOpen(true)}>
+                <CheckCircle2 className="h-4 w-4" />
+                {STRINGS.mock.submitExamCta}
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {/* Desktop Question Palette */}
+        <aside className="hidden lg:block">
+          <div className="sticky top-20 rounded-2xl border border-border bg-surface p-4 shadow-sm">
+            <h2 className="mb-3 text-sm font-bold text-ink">
+              {STRINGS.mock.paletteTitle} ({answeredCount}/{questions.length})
+            </h2>
+            <QuestionPalette
+              questions={questions}
+              answers={session.answers}
+              flaggedIds={session.flaggedIds}
+              currentIndex={session.currentIndex}
+              onSelect={handleJump}
+            />
+          </div>
+        </aside>
+      </div>
+
+      {/* Mobile Slide-Up Question Palette */}
+      {paletteOpen ? (
+        <div className="fixed inset-0 z-40 flex flex-col justify-end bg-slate-950/50 lg:hidden">
+          <div className="max-h-[75vh] overflow-y-auto rounded-t-3xl border-t border-border bg-surface p-5 shadow-2xl">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-base font-bold text-ink">
+                {STRINGS.mock.paletteTitle} ({answeredCount}/{questions.length})
+              </h2>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={STRINGS.common.close}
+                onClick={() => setPaletteOpen(false)}
+              >
+                <X className="h-5 w-5" />
+              </Button>
+            </div>
+            <QuestionPalette
+              questions={questions}
+              answers={session.answers}
+              flaggedIds={session.flaggedIds}
+              currentIndex={session.currentIndex}
+              onSelect={handleJump}
+            />
+          </div>
+        </div>
+      ) : null}
+
+      {/* Confirm Submit Dialog */}
+      <Dialog open={submitOpen} onOpenChange={setSubmitOpen}>
+        <DialogContent
+          title={STRINGS.mock.confirmSubmitTitle}
+          description={STRINGS.mock.confirmSubmitDesc}
+        >
+          {unansweredCount > 0 ? (
+            <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+              {STRINGS.mock.unansweredWarning} <strong>{unansweredCount}</strong>{' '}
+              {STRINGS.common.items}
+            </div>
+          ) : null}
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setSubmitOpen(false)}>
+              {STRINGS.common.cancel}
+            </Button>
+            <Button onClick={() => void handleFinalizeSubmit()} disabled={submitting}>
+              {STRINGS.mock.confirmSubmitBtn}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Exit Pause Dialog */}
+      <Dialog open={exitOpen} onOpenChange={setExitOpen}>
+        <DialogContent title={STRINGS.mock.exitMockTitle} description={STRINGS.mock.exitMockDesc}>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setExitOpen(false)}>
+              {STRINGS.common.cancel}
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                if (sessionRef.current) {
+                  void db.sessions.put(
+                    flushItemTime({
+                      ...sessionRef.current,
+                      remainingSec: remainingSec ?? sessionRef.current.remainingSec,
+                    }),
+                  );
+                }
+                navigate('/mock');
+              }}
+            >
+              {STRINGS.mock.exitMockBtn}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
 }
