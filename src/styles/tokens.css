@@ -1,0 +1,56 @@
+:root {
+  /* Base Palette — Calm Academic Indigo & Warm Paper */
+  --color-bg: 250 249 246; /* #FAF9F6 warm paper */
+  --color-surface: 255 255 255; /* #FFFFFF elevated card */
+  --color-surface-muted: 241 245 249; /* #F1F5F9 subtle pill/well */
+  --color-ink: 15 23 42; /* #0F172A slate-900 */
+  --color-ink-muted: 71 85 105; /* #475569 slate-600 (WCAG AA >= 4.5:1) */
+  --color-border: 226 232 240; /* #E2E8F0 slate-200 */
+
+  /* Brand Indigo */
+  --color-brand: 67 56 202; /* #4338CA indigo-700 */
+  --color-brand-hover: 55 48 163; /* #3730A3 indigo-800 */
+  --color-brand-soft: 238 242 255; /* #EEF2FF indigo-50 */
+
+  /* Per-exam Accent Tokens (accessible light mode) */
+  --color-exam-tgat1: 29 78 216; /* #1D4ED8 blue-700 */
+  --color-exam-tgat2: 109 40 217; /* #6D28D9 violet-700 */
+  --color-exam-tgat3: 15 118 110; /* #0F766E teal-700 */
+  --color-exam-tpat1: 190 18 60; /* #BE123C rose-700 */
+  --color-exam-tpat5: 180 83 9; /* #B45309 amber-700 */
+
+  /* Reading Font Scale */
+  --reading-font-size: 1rem;
+  --reading-line-height: 1.75;
+}
+
+.dark {
+  --color-bg: 15 23 42; /* #0F172A slate-900 */
+  --color-surface: 30 41 59; /* #1E293B slate-800 */
+  --color-surface-muted: 51 65 85; /* #334155 slate-700 */
+  --color-ink: 248 250 252; /* #F8FAFC slate-50 */
+  --color-ink-muted: 148 163 184; /* #94A3B8 slate-400 */
+  --color-border: 51 65 85; /* #334155 slate-700 */
+
+  --color-brand: 129 140 248; /* #818CF8 indigo-400 */
+  --color-brand-hover: 165 180 252; /* #A5B4FC indigo-300 */
+  --color-brand-soft: 49 46 129; /* #312E81 indigo-900 */
+
+  --color-exam-tgat1: 96 165 250; /* blue-400 */
+  --color-exam-tgat2: 167 139 250; /* violet-400 */
+  --color-exam-tgat3: 45 212 191; /* teal-400 */
+  --color-exam-tpat1: 251 113 133; /* rose-400 */
+  --color-exam-tpat5: 251 191 36; /* amber-400 */
+}
+
+[data-font-size='sm'] {
+  --reading-font-size: 0.9375rem;
+}
+
+[data-font-size='md'] {
+  --reading-font-size: 1.0625rem;
+}
+
+[data-font-size='lg'] {
+  --reading-font-size: 1.25rem;
+}

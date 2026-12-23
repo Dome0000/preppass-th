@@ -1,0 +1,43 @@
+{
+  "tgat1": {
+    "yearLabel": "TCAS68 (mytcas.com)",
+    "mean": 40.417,
+    "sd": 18.813,
+    "maxScore": 100
+  },
+  "tgat2": {
+    "yearLabel": "TCAS68 (mytcas.com)",
+    "mean": 46.473,
+    "sd": 15.733,
+    "maxScore": 100
+  },
+  "tgat3": {
+    "yearLabel": "TCAS68 (mytcas.com)",
+    "mean": 62.134,
+    "sd": 12.473,
+    "maxScore": 100
+  },
+  "tgat-combined": {
+    "yearLabel": "TCAS68 (mytcas.com)",
+    "mean": 49.675,
+    "sd": 12.393,
+    "maxScore": 100
+  },
+  "tpat1": {
+    "yearLabel": "TCAS69 (กสพท)",
+    "mean": 177.3894,
+    "sd": 39.6406,
+    "maxScore": 300,
+    "parts": {
+      "part1-reasoning": { "mean": 39.956, "sd": 9.2803, "maxScore": 100 },
+      "part2-ethics": { "mean": 80.5922, "sd": 6.3087, "maxScore": 100 },
+      "part3-linkage": { "mean": 56.8693, "sd": 31.3049, "maxScore": 100 }
+    }
+  },
+  "tpat5": {
+    "yearLabel": "TCAS68 (mytcas.com)",
+    "mean": 65.194,
+    "sd": 11.08,
+    "maxScore": 100
+  }
+}

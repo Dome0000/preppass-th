@@ -1,0 +1,77 @@
+{
+  "exam": "tgat3",
+  "code": "TGAT3",
+  "titleTh": "สมรรถนะการทำงาน",
+  "titleEn": "Future Workforce Competencies",
+  "accentToken": "teal",
+  "totalItems": 60,
+  "totalTimeMin": 60,
+  "maxScore": 100,
+  "combinedGroup": {
+    "id": "tgat",
+    "titleTh": "TGAT รวม 3 พาร์ต (180 นาที)",
+    "totalTimeMin": 180
+  },
+  "coverageReady": false,
+  "source": "https://www.mytcas.com/blueprint/tgat3-93/",
+  "lastVerified": "2026-12-23",
+  "notes": [
+    "ยืนยัน 60 ข้อ / 60 นาที / 4 ตัวเลือก / 100 คะแนน (4 ด้าน ด้านละ 15 ข้อ)",
+    "สัดส่วนข้อสอบแบบเลือกตอบหลายตัวเลือก (ตัวเลือกละ 0.25 คะแนน) ในแต่ละปีไม่คงที่ จึงรองรับทั้งแบบถ่วงน้ำหนักตัวเลือกเดียวและหลายตัวเลือกใน schema"
+  ],
+  "parts": [
+    {
+      "id": "workforce-competencies",
+      "titleTh": "สมรรถนะการทำงานในอนาคต",
+      "timeLimitMin": 60,
+      "maxScore": 100,
+      "order": 1,
+      "sections": [
+        {
+          "id": "value-innovation",
+          "titleTh": "การสร้างคุณค่าและนวัตกรรม",
+          "itemCount": 15,
+          "choiceCount": 4,
+          "scoringMode": "weighted-sjt",
+          "order": 1,
+          "subtopics": [
+            { "id": "design-thinking", "titleTh": "การคิดเชิงวิเคราะห์และการออกแบบนวัตกรรม", "targetPracticeCount": 15 }
+          ]
+        },
+        {
+          "id": "complex-problem-solving",
+          "titleTh": "การแก้ไขปัญหาที่ซับซ้อน",
+          "itemCount": 15,
+          "choiceCount": 4,
+          "scoringMode": "weighted-sjt",
+          "order": 2,
+          "subtopics": [
+            { "id": "root-cause-crisis", "titleTh": "การระบุสาเหตุและการตัดสินใจในสถานการณ์วิกฤต", "targetPracticeCount": 15 }
+          ]
+        },
+        {
+          "id": "emotional-management",
+          "titleTh": "การบริหารจัดการอารมณ์",
+          "itemCount": 15,
+          "choiceCount": 4,
+          "scoringMode": "weighted-sjt",
+          "order": 3,
+          "subtopics": [
+            { "id": "eq-empathy", "titleTh": "ความตระหนักรู้ตนเองและการรับมือความเครียด", "targetPracticeCount": 15 }
+          ]
+        },
+        {
+          "id": "civic-engagement",
+          "titleTh": "การเป็นพลเมืองที่มีส่วนร่วมของสังคม",
+          "itemCount": 15,
+          "choiceCount": 4,
+          "scoringMode": "weighted-sjt",
+          "order": 4,
+          "subtopics": [
+            { "id": "sustainability-ethics", "titleTh": "ความรับผิดชอบต่อสังคมและความยั่งยืน", "targetPracticeCount": 15 }
+          ]
+        }
+      ]
+    }
+  ]
+}

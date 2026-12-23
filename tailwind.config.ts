@@ -1,0 +1,38 @@
+import type { Config } from 'tailwindcss';
+
+const config: Config = {
+  darkMode: 'class',
+  content: ['./index.html', './src/**/*.{ts,tsx}'],
+  theme: {
+    extend: {
+      fontFamily: {
+        sans: ['"IBM Plex Sans Thai"', '"Inter"', 'system-ui', 'sans-serif'],
+        reading: ['"Sarabun"', '"IBM Plex Sans Thai"', '"Inter"', 'system-ui', 'sans-serif'],
+        latin: ['"Inter"', '"IBM Plex Sans Thai"', 'system-ui', 'sans-serif'],
+      },
+      colors: {
+        paper: 'rgb(var(--color-bg) / <alpha-value>)',
+        surface: 'rgb(var(--color-surface) / <alpha-value>)',
+        'surface-muted': 'rgb(var(--color-surface-muted) / <alpha-value>)',
+        ink: 'rgb(var(--color-ink) / <alpha-value>)',
+        'ink-muted': 'rgb(var(--color-ink-muted) / <alpha-value>)',
+        border: 'rgb(var(--color-border) / <alpha-value>)',
+        brand: {
+          DEFAULT: 'rgb(var(--color-brand) / <alpha-value>)',
+          hover: 'rgb(var(--color-brand-hover) / <alpha-value>)',
+          soft: 'rgb(var(--color-brand-soft) / <alpha-value>)',
+        },
+        exam: {
+          tgat1: 'rgb(var(--color-exam-tgat1) / <alpha-value>)',
+          tgat2: 'rgb(var(--color-exam-tgat2) / <alpha-value>)',
+          tgat3: 'rgb(var(--color-exam-tgat3) / <alpha-value>)',
+          tpat1: 'rgb(var(--color-exam-tpat1) / <alpha-value>)',
+          tpat5: 'rgb(var(--color-exam-tpat5) / <alpha-value>)',
+        },
+      },
+    },
+  },
+  plugins: [],
+};
+
+export default config;

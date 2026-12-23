@@ -1,0 +1,100 @@
+{
+  "exam": "tpat1",
+  "code": "TPAT1",
+  "titleTh": "วิชาเฉพาะแพทย์ (กสพท)",
+  "titleEn": "Medical Aptitude (COTMES)",
+  "accentToken": "rose",
+  "totalItems": 101,
+  "totalTimeMin": 195,
+  "maxScore": 300,
+  "officialScaleWeight": {
+    "labelTh": "สัดส่วนคะแนน กสพท (30%)",
+    "maxWeightedScore": 30
+  },
+  "linkageScoring": {
+    "wrongCodePenaltyRatio": 0.25
+  },
+  "coverageReady": false,
+  "source": "https://www9.si.mahidol.ac.th/ (กสพท)",
+  "lastVerified": "2026-12-23",
+  "notes": [
+    "พาร์ต 1 เชาวน์ปัญญา 45 ข้อ / 75 นาที (สัดส่วนหัวข้อย่อยปรับเปลี่ยนได้ในแต่ละปี)",
+    "พาร์ต 2 จริยธรรมทางการแพทย์ ประมาณ 50–55 ข้อ / 60 นาที (กำหนดค่ามาตรฐานที่ 55 ข้อ และใช้ระบบถ่วงน้ำหนัก)",
+    "พาร์ต 3 ความคิดเชื่อมโยง 1 บทความ 20 ข้อความ / 60 นาที (กสพท ไม่เปิดเผยสูตรหักคะแนนรหัสผิดอย่างเป็นทางการ จึงใช้สูตรหักสัดส่วน 0.25 ของน้ำหนักจุดต่อรหัสที่ผิด โดยคะแนนไม่ต่ำกว่า 0)"
+  ],
+  "parts": [
+    {
+      "id": "part1-reasoning",
+      "titleTh": "ฉบับที่ 1: เชาวน์ปัญญา",
+      "timeLimitMin": 75,
+      "maxScore": 100,
+      "order": 1,
+      "sections": [
+        {
+          "id": "iq-numerical-logic",
+          "titleTh": "เชาวน์คณิตศาสตร์ ตรรกะ และมิติสัมพันธ์",
+          "itemCount": 30,
+          "choiceCount": 5,
+          "scoringMode": "mcq",
+          "order": 1,
+          "subtopics": [
+            { "id": "iq-series-math", "titleTh": "อนุกรม คณิตศาสตร์ประยุกต์ และตรรกะ", "targetPracticeCount": 15 },
+            { "id": "iq-spatial", "titleTh": "มิติสัมพันธ์และแบบรูปภาพ", "targetPracticeCount": 15 }
+          ]
+        },
+        {
+          "id": "iq-verbal",
+          "titleTh": "จับใจความและเหตุผลทางภาษา",
+          "itemCount": 15,
+          "choiceCount": 5,
+          "scoringMode": "mcq",
+          "order": 2,
+          "subtopics": [
+            { "id": "iq-reading-logic", "titleTh": "การสรุปความและการวิเคราะห์บทความ", "targetPracticeCount": 15 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "part2-ethics",
+      "titleTh": "ฉบับที่ 2: จริยธรรมทางการแพทย์",
+      "timeLimitMin": 60,
+      "maxScore": 100,
+      "order": 2,
+      "sections": [
+        {
+          "id": "medical-ethics",
+          "titleTh": "จริยธรรมวิชาชีพและการตัดสินใจทางคลินิก/สังคม",
+          "itemCount": 55,
+          "choiceCount": 5,
+          "scoringMode": "weighted-sjt",
+          "order": 3,
+          "subtopics": [
+            { "id": "patient-rights", "titleTh": "สิทธิผู้ป่วย ความลับทางการแพทย์ และจรรยาบรรณ", "targetPracticeCount": 15 },
+            { "id": "social-dilemma", "titleTh": "การตัดสินใจในสถานการณ์ขัดแย้งทางสังคม", "targetPracticeCount": 15 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "part3-linkage",
+      "titleTh": "ฉบับที่ 3: ความคิดเชื่อมโยง",
+      "timeLimitMin": 60,
+      "maxScore": 100,
+      "order": 3,
+      "sections": [
+        {
+          "id": "linkage-passage",
+          "titleTh": "บทความเชื่อมโยง (A / D / F / 99H)",
+          "itemCount": 1,
+          "choiceCount": 0,
+          "scoringMode": "linkage",
+          "order": 4,
+          "subtopics": [
+            { "id": "linkage-mapping", "titleTh": "การวิเคราะห์ความสัมพันธ์เหตุ-ผล องค์ประกอบ และยับยั้ง", "targetPracticeCount": 15 }
+          ]
+        }
+      ]
+    }
+  ]
+}

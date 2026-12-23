@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test
+      - run: npm run validate:content
+      - run: npm run build
+      - name: Check initial JS gzip size (< 200 KB)
+        run: |
+          node -e '
+            const fs = require("fs");
+            const zlib = require("zlib");
+            const path = require("path");
+            const html = fs.readFileSync("dist/index.html", "utf8");
+            const scripts = [...html.matchAll(/(?:src|href)="\.?\/?(?:preppass-th\/)?(assets\/[^"]+\.js)"/g)].map(m => m[1]);
+            const unique = [...new Set(scripts)];
+            let total = 0;
+            for (const f of unique) {
+              const gz = zlib.gzipSync(fs.readFileSync(path.join("dist", f))).length;
+              total += gz;
+              console.log(`${f}: ${(gz/1024).toFixed(2)} KB gz`);
+            }
+            console.log(`Total initial JS: ${(total/1024).toFixed(2)} KB gz`);
+            if (total > 200 * 1024) {
+              console.error("Exceeded 200 KB gzip initial JS budget!");
+              process.exit(1);
+            }
+          '
+
+  e2e:
+    runs-on: ubuntu-latest
+    needs: quality
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npm run test:e2e

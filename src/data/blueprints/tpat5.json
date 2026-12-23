@@ -1,0 +1,147 @@
+{
+  "exam": "tpat5",
+  "code": "TPAT5",
+  "titleTh": "ความถนัดครุศาสตร์-ศึกษาศาสตร์",
+  "titleEn": "Teacher Aptitude",
+  "accentToken": "amber",
+  "totalItems": 100,
+  "totalTimeMin": 180,
+  "maxScore": 100,
+  "coverageReady": false,
+  "source": "https://www.mytcas.com/blueprint/tpat5-50/",
+  "lastVerified": "2026-12-23",
+  "notes": [
+    "ยืนยัน 100 ข้อ / 180 นาที (3 ชั่วโมง) / 5 ตัวเลือก / 100 คะแนน จาก mytcas.com",
+    "ส่วนที่ 2 (คุณลักษณะความเป็นครู) เป็นข้อสอบสถานการณ์จำลอง 5 ตัวเลือกแบบถ่วงน้ำหนัก โดย ทปอ. ไม่เปิดเผยน้ำหนักรายตัวเลือกอย่างเป็นทางการ"
+  ],
+  "parts": [
+    {
+      "id": "part1-fundamentals",
+      "titleTh": "ส่วนที่ 1: ความสามารถพื้นฐานทางวิชาชีพครู",
+      "timeLimitMin": 90,
+      "maxScore": 50,
+      "order": 1,
+      "sections": [
+        {
+          "id": "communication",
+          "titleTh": "ความสามารถทางการสื่อสาร",
+          "itemCount": 10,
+          "choiceCount": 5,
+          "scoringMode": "mcq",
+          "order": 1,
+          "subtopics": [
+            { "id": "comm-skills", "titleTh": "การใช้ภาษาและการสื่อสารเชิงวิชาชีพ", "targetPracticeCount": 15 }
+          ]
+        },
+        {
+          "id": "analytical-thinking",
+          "titleTh": "ความสามารถทางการคิดวิเคราะห์",
+          "itemCount": 10,
+          "choiceCount": 5,
+          "scoringMode": "mcq",
+          "order": 2,
+          "subtopics": [
+            { "id": "analysis-data", "titleTh": "การวิเคราะห์ข้อมูลและเหตุผล", "targetPracticeCount": 15 }
+          ]
+        },
+        {
+          "id": "information-tech",
+          "titleTh": "ความสามารถทางเทคโนโลยีสารสนเทศ",
+          "itemCount": 10,
+          "choiceCount": 5,
+          "scoringMode": "mcq",
+          "order": 3,
+          "subtopics": [
+            { "id": "edtech-digital", "titleTh": "เทคโนโลยีดิจิทัลเพื่อการเรียนรู้และความปลอดภัยไซเบอร์", "targetPracticeCount": 15 }
+          ]
+        },
+        {
+          "id": "understanding-self-others",
+          "titleTh": "ความสามารถทางการเข้าใจตนเองและผู้อื่น",
+          "itemCount": 10,
+          "choiceCount": 5,
+          "scoringMode": "mcq",
+          "order": 4,
+          "subtopics": [
+            { "id": "psychology-classroom", "titleTh": "จิตวิทยาพัฒนาการและความเข้าใจผู้เรียน", "targetPracticeCount": 15 }
+          ]
+        },
+        {
+          "id": "thinking-for-learning",
+          "titleTh": "ความสามารถทางการคิดเพื่อการเรียนรู้",
+          "itemCount": 10,
+          "choiceCount": 5,
+          "scoringMode": "mcq",
+          "order": 5,
+          "subtopics": [
+            { "id": "learning-design", "titleTh": "การออกแบบการเรียนรู้และการประเมินผล", "targetPracticeCount": 15 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "part2-characteristics",
+      "titleTh": "ส่วนที่ 2: คุณลักษณะความเป็นครู",
+      "timeLimitMin": 90,
+      "maxScore": 50,
+      "order": 2,
+      "sections": [
+        {
+          "id": "human-relations",
+          "titleTh": "การมีมนุษยสัมพันธ์",
+          "itemCount": 10,
+          "choiceCount": 5,
+          "scoringMode": "weighted-sjt",
+          "order": 6,
+          "subtopics": [
+            { "id": "school-collaboration", "titleTh": "การทำงานร่วมกับผู้ปกครอง เพื่อนร่วมงาน และนักเรียน", "targetPracticeCount": 15 }
+          ]
+        },
+        {
+          "id": "responsibility-fairness",
+          "titleTh": "ความรับผิดชอบ ซื่อสัตย์ ยุติธรรม",
+          "itemCount": 10,
+          "choiceCount": 5,
+          "scoringMode": "weighted-sjt",
+          "order": 7,
+          "subtopics": [
+            { "id": "teacher-integrity", "titleTh": "จรรยาบรรณและความเป็นธรรมในชั้นเรียน", "targetPracticeCount": 15 }
+          ]
+        },
+        {
+          "id": "acceptance-others",
+          "titleTh": "การเข้าใจและยอมรับผู้อื่น",
+          "itemCount": 10,
+          "choiceCount": 5,
+          "scoringMode": "weighted-sjt",
+          "order": 8,
+          "subtopics": [
+            { "id": "inclusive-classroom", "titleTh": "ความหลากหลายและการเรียนรวม", "targetPracticeCount": 15 }
+          ]
+        },
+        {
+          "id": "learning-sharing",
+          "titleTh": "การเป็นผู้เรียนรู้และรักที่จะแบ่งปัน",
+          "itemCount": 10,
+          "choiceCount": 5,
+          "scoringMode": "weighted-sjt",
+          "order": 9,
+          "subtopics": [
+            { "id": "lifelong-plc", "titleTh": "การพัฒนาตนเองและชุมชนแห่งการเรียนรู้ (PLC)", "targetPracticeCount": 15 }
+          ]
+        },
+        {
+          "id": "creativity-leadership",
+          "titleTh": "การส่งเสริมความคิดสร้างสรรค์และภาวะผู้นำ",
+          "itemCount": 10,
+          "choiceCount": 5,
+          "scoringMode": "weighted-sjt",
+          "order": 10,
+          "subtopics": [
+            { "id": "creative-facilitation", "titleTh": "การสร้างแรงบันดาลใจและภาวะผู้นำเชิงสร้างสรรค์", "targetPracticeCount": 15 }
+          ]
+        }
+      ]
+    }
+  ]
+}

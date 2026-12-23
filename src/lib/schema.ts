@@ -1,0 +1,364 @@
+import { z } from 'zod';
+
+export const AccentTokenSchema = z.enum(['blue', 'violet', 'teal', 'rose', 'amber']);
+export type AccentToken = z.infer<typeof AccentTokenSchema>;
+
+export const ScoringModeSchema = z.enum(['mcq', 'weighted-sjt', 'linkage']);
+export type ScoringMode = z.infer<typeof ScoringModeSchema>;
+
+export const BlueprintSubtopicSchema = z.object({
+  id: z.string().min(1),
+  titleTh: z.string().min(1),
+  targetPracticeCount: z.number().int().positive(),
+});
+
+export const BlueprintSectionSchema = z.object({
+  id: z.string().min(1),
+  titleTh: z.string().min(1),
+  itemCount: z.number().int().positive(),
+  timeLimitMin: z.number().positive().optional(),
+  choiceCount: z.number().int().min(0).max(5),
+  scoringMode: ScoringModeSchema,
+  order: z.number().int().positive(),
+  subtopics: z.array(BlueprintSubtopicSchema).min(1),
+});
+
+export const BlueprintPartSchema = z.object({
+  id: z.string().min(1),
+  titleTh: z.string().min(1),
+  timeLimitMin: z.number().positive(),
+  maxScore: z.number().positive(),
+  order: z.number().int().positive(),
+  sections: z.array(BlueprintSectionSchema).min(1),
+});
+
+export const ExamBlueprintSchema = z.object({
+  exam: z.string().min(1),
+  code: z.string().min(1),
+  titleTh: z.string().min(1),
+  titleEn: z.string().min(1),
+  accentToken: AccentTokenSchema,
+  totalItems: z.number().int().positive(),
+  totalTimeMin: z.number().positive(),
+  maxScore: z.number().positive(),
+  officialScaleWeight: z
+    .object({
+      labelTh: z.string().min(1),
+      maxWeightedScore: z.number().positive(),
+    })
+    .optional(),
+  combinedGroup: z
+    .object({
+      id: z.string().min(1),
+      titleTh: z.string().min(1),
+      totalTimeMin: z.number().positive(),
+    })
+    .optional(),
+  linkageScoring: z
+    .object({
+      wrongCodePenaltyRatio: z.number().min(0).max(1),
+    })
+    .optional(),
+  coverageReady: z.boolean(),
+  source: z.string().min(1),
+  lastVerified: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  notes: z.array(z.string()).optional(),
+  parts: z.array(BlueprintPartSchema).min(1),
+});
+
+export type ExamBlueprint = z.infer<typeof ExamBlueprintSchema>;
+export type BlueprintPart = z.infer<typeof BlueprintPartSchema>;
+export type BlueprintSection = z.infer<typeof BlueprintSectionSchema>;
+export type ExamId = 'tgat1' | 'tgat2' | 'tgat3' | 'tpat1' | 'tpat5' | (string & {});
+
+export const ChoiceSchema = z
+  .object({
+    id: z.string().min(1),
+    text: z.string().optional(),
+    svg: z.string().optional(),
+    svgAltTh: z.string().optional(),
+  })
+  .refine((c) => Boolean(c.text || c.svg), {
+    message: 'Choice must have either text or svg',
+  });
+export type Choice = z.infer<typeof ChoiceSchema>;
+
+export const ExplanationSchema = z.object({
+  summary: z.string().min(1),
+  distractors: z.record(z.string(), z.string()),
+});
+export type Explanation = z.infer<typeof ExplanationSchema>;
+
+const BaseQuestionSchema = z.object({
+  id: z.string().min(3),
+  exam: z.string().min(1),
+  pool: z.enum(['practice', 'mock']),
+  mockSetId: z.string().min(1).optional(),
+  part: z.string().min(1),
+  section: z.string().min(1),
+  topic: z.string().min(1),
+  subtopic: z.string().min(1),
+  difficulty: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]),
+  explanation: ExplanationSchema,
+  tips: z.array(z.string()),
+  tags: z.array(z.string()),
+  estimatedSeconds: z.number().int().positive(),
+  source: z.literal('original'),
+  version: z.number().int().positive(),
+});
+
+export const McqQuestionSchema = BaseQuestionSchema.extend({
+  type: z.literal('mcq'),
+  stem: z.string().min(1),
+  choices: z.array(ChoiceSchema).min(4).max(5),
+  answer: z.string().min(1),
+});
+
+export const PassageSubQuestionSchema = z.object({
+  id: z.string().min(1),
+  stem: z.string().min(1),
+  choices: z.array(ChoiceSchema).min(4).max(5),
+  answer: z.string().min(1).optional(),
+  weights: z.record(z.string(), z.number().min(0)).optional(),
+  maxWeight: z.number().positive().optional(),
+  explanation: ExplanationSchema,
+});
+export type PassageSubQuestion = z.infer<typeof PassageSubQuestionSchema>;
+
+export const PassageGroupQuestionSchema = BaseQuestionSchema.extend({
+  type: z.literal('passage-group'),
+  stimulus: z.object({
+    title: z.string().optional(),
+    kind: z.enum(['passage', 'dialogue', 'table', 'chart']),
+    body: z.string().min(1),
+    svg: z.string().optional(),
+  }),
+  subQuestions: z.array(PassageSubQuestionSchema).min(1),
+});
+
+export const FigureMcqQuestionSchema = BaseQuestionSchema.extend({
+  type: z.literal('figure-mcq'),
+  stem: z.string().min(1),
+  figureSvg: z.string().min(10),
+  figureAltTh: z.string().min(3),
+  choices: z.array(ChoiceSchema).min(4).max(5),
+  answer: z.string().min(1),
+});
+
+export const WeightedSjtQuestionSchema = BaseQuestionSchema.extend({
+  type: z.literal('weighted-sjt'),
+  stem: z.string().min(1),
+  choices: z.array(ChoiceSchema).min(4).max(5),
+  weights: z.record(z.string(), z.number().min(0)),
+  maxWeight: z.number().positive(),
+  bestChoiceId: z.string().min(1),
+  multiSelect: z.boolean().optional(),
+  correctChoiceIds: z.array(z.string().min(1)).optional(),
+});
+
+export const LinkageCodeRelationSchema = z.enum(['A', 'D', 'F', 'H']);
+export type LinkageCodeRelation = z.infer<typeof LinkageCodeRelationSchema>;
+
+export const LinkageLinkSchema = z.object({
+  target: z.string().regex(/^(\d{2}|99)$/),
+  relation: LinkageCodeRelationSchema,
+});
+export type LinkageLink = z.infer<typeof LinkageLinkSchema>;
+
+export const LinkageQuestionSchema = BaseQuestionSchema.extend({
+  type: z.literal('linkage'),
+  passageTitle: z.string().min(1),
+  passageMarked: z.string().min(20),
+  statements: z
+    .array(
+      z.object({
+        code: z.string().regex(/^\d{2}$/),
+        text: z.string().min(1),
+      }),
+    )
+    .min(4)
+    .max(25),
+  answerKey: z.record(z.string(), z.array(LinkageLinkSchema).min(1).max(4)),
+});
+
+export const QuestionSchema = z.discriminatedUnion('type', [
+  McqQuestionSchema,
+  PassageGroupQuestionSchema,
+  FigureMcqQuestionSchema,
+  WeightedSjtQuestionSchema,
+  LinkageQuestionSchema,
+]);
+
+export type Question = z.infer<typeof QuestionSchema>;
+export type McqQuestion = z.infer<typeof McqQuestionSchema>;
+export type PassageGroupQuestion = z.infer<typeof PassageGroupQuestionSchema>;
+export type FigureMcqQuestion = z.infer<typeof FigureMcqQuestionSchema>;
+export type WeightedSjtQuestion = z.infer<typeof WeightedSjtQuestionSchema>;
+export type LinkageQuestion = z.infer<typeof LinkageQuestionSchema>;
+
+export const LessonFrontmatterSchema = z.object({
+  id: z.string().min(3),
+  exam: z.string().min(1),
+  part: z.string().min(1),
+  section: z.string().min(1),
+  topic: z.string().min(1),
+  titleTh: z.string().min(2),
+  summaryTh: z.string().min(5),
+  estimatedMin: z.number().int().positive(),
+  keyTakeaways: z.array(z.string().min(1)).min(1),
+  commonTraps: z.array(z.string().min(1)).min(1),
+  checkQuizIds: z.array(z.string().min(1)).min(1),
+});
+
+export const LessonSchema = LessonFrontmatterSchema.extend({
+  bodyMarkdown: z.string().min(20),
+});
+export type Lesson = z.infer<typeof LessonSchema>;
+
+/** User answers stored per question ID */
+export type QuestionAnswer =
+  | { kind: 'single'; choiceId: string }
+  | { kind: 'multi'; choiceIds: string[] }
+  | { kind: 'passage'; subAnswers: Record<string, string> }
+  | { kind: 'linkage'; links: Record<string, LinkageLink[]> };
+
+export const UserProfileSchema = z.object({
+  id: z.literal('default'),
+  onboardingDone: z.boolean(),
+  targetExams: z.array(z.string()),
+  examDate: z.string(), // YYYY-MM-DD
+  dailyGoal: z.number().int().min(5).max(200),
+  targetScores: z.record(z.string(), z.number().min(0).max(300)),
+  currentStreak: z.number().int().min(0),
+  longestStreak: z.number().int().min(0),
+  lastStudyDate: z.string().nullable(),
+});
+export type UserProfile = z.infer<typeof UserProfileSchema>;
+
+export const UserSettingsSchema = z.object({
+  id: z.literal('default'),
+  theme: z.enum(['light', 'dark', 'system']),
+  fontSize: z.enum(['sm', 'md', 'lg']),
+  showPracticeTimer: z.boolean(),
+});
+export type UserSettings = z.infer<typeof UserSettingsSchema>;
+
+export interface SectionScoreBreakdown {
+  sectionId: string;
+  sectionTitleTh: string;
+  earned: number;
+  possible: number;
+  scaled100: number;
+  correctCount: number;
+  totalCount: number;
+  avgSecondsPerItem: number;
+}
+
+export interface TopicScoreBreakdown {
+  topic: string;
+  subtopic: string;
+  earned: number;
+  possible: number;
+  accuracyPct: number;
+  count: number;
+}
+
+export interface ScoreSummary {
+  rawEarned: number;
+  rawPossible: number;
+  scaled100: number;
+  officialScore: number;
+  officialMaxScore: number;
+  weightedQuotaScore?: { labelTh: string; score: number; maxScore: number };
+  estimatedTScore?: {
+    tScore: number;
+    percentile: number;
+    benchmarkYear: string;
+  };
+  totalElapsedSec: number;
+  avgSecondsPerItem: number;
+  answeredCount: number;
+  totalQuestions: number;
+  sectionBreakdown: SectionScoreBreakdown[];
+  topicBreakdown: TopicScoreBreakdown[];
+  itemScores: Record<string, { earned: number; possible: number; isFullCredit: boolean }>;
+}
+
+export interface ExamSessionRecord {
+  id: string;
+  exam: ExamId;
+  titleTh: string;
+  mode: 'practice' | 'mock' | 'combined-mock' | 'custom-mock' | 'review';
+  partId?: string;
+  mockSetId?: string;
+  status: 'in_progress' | 'completed';
+  questionIds: string[];
+  currentIndex: number;
+  answers: Record<string, QuestionAnswer>;
+  flaggedIds: string[];
+  timeLimitSec: number | null;
+  remainingSec: number | null;
+  startedAt: number;
+  lastSavedAt: number;
+  completedAt?: number;
+  perItemMs: Record<string, number>;
+  scoreSummary?: ScoreSummary;
+}
+
+export interface ItemHistoryRecord {
+  id?: number;
+  questionId: string;
+  exam: ExamId;
+  part: string;
+  section: string;
+  topic: string;
+  subtopic: string;
+  answeredAt: number;
+  earned: number;
+  possible: number;
+  isCorrect: boolean;
+  elapsedMs: number;
+}
+
+export interface SrsCardRecord {
+  questionId: string;
+  exam: ExamId;
+  topic: string;
+  subtopic: string;
+  box: 1 | 2 | 3 | 4 | 5;
+  nextReviewAt: number;
+  lastReviewedAt: number;
+  wrongCount: number;
+  correctStreak: number;
+}
+
+export interface BookmarkRecord {
+  key: string; // "question:<id>" | "lesson:<id>"
+  kind: 'question' | 'lesson';
+  targetId: string;
+  exam: ExamId;
+  titleTh: string;
+  createdAt: number;
+}
+
+export interface LessonProgressRecord {
+  lessonId: string;
+  exam: ExamId;
+  completedAt: number;
+  checkQuizScore?: number;
+  checkQuizTotal?: number;
+}
+
+export const BackupPayloadSchema = z.object({
+  app: z.literal('preppass-th'),
+  schemaVersion: z.number().int().positive(),
+  exportedAt: z.string(),
+  profile: UserProfileSchema.optional(),
+  settings: UserSettingsSchema.optional(),
+  sessions: z.array(z.any()),
+  itemHistory: z.array(z.any()),
+  srsCards: z.array(z.any()),
+  bookmarks: z.array(z.any()),
+  lessonProgress: z.array(z.any()),
+});
+export type BackupPayload = z.infer<typeof BackupPayloadSchema>;

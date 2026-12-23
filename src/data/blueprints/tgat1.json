@@ -1,0 +1,97 @@
+{
+  "exam": "tgat1",
+  "code": "TGAT1",
+  "titleTh": "การสื่อสารภาษาอังกฤษ",
+  "titleEn": "English Communication",
+  "accentToken": "blue",
+  "totalItems": 60,
+  "totalTimeMin": 60,
+  "maxScore": 100,
+  "combinedGroup": {
+    "id": "tgat",
+    "titleTh": "TGAT รวม 3 พาร์ต (180 นาที)",
+    "totalTimeMin": 180
+  },
+  "coverageReady": false,
+  "source": "https://www.mytcas.com/blueprint/tgat1-91/",
+  "lastVerified": "2026-12-23",
+  "notes": [
+    "ยืนยันโครงสร้าง 60 ข้อ / 60 นาที / 4 ตัวเลือก / 100 คะแนน จาก mytcas.com",
+    "ข้อสอบทุกข้อเขียนเป็นภาษาอังกฤษ คำอธิบายและบทเรียนเป็นภาษาไทย"
+  ],
+  "parts": [
+    {
+      "id": "speaking",
+      "titleTh": "ทักษะการพูด (Speaking Skill)",
+      "timeLimitMin": 30,
+      "maxScore": 50,
+      "order": 1,
+      "sections": [
+        {
+          "id": "question-response",
+          "titleTh": "การถาม–ตอบ (Question-Response)",
+          "itemCount": 10,
+          "choiceCount": 4,
+          "scoringMode": "mcq",
+          "order": 1,
+          "subtopics": [
+            { "id": "daily-expressions", "titleTh": "สำนวนและมารยาทในชีวิตประจำวัน", "targetPracticeCount": 15 }
+          ]
+        },
+        {
+          "id": "short-conversations",
+          "titleTh": "บทสนทนาแบบสั้น (Short Conversations)",
+          "itemCount": 10,
+          "choiceCount": 4,
+          "scoringMode": "mcq",
+          "order": 2,
+          "subtopics": [
+            { "id": "situational-dialogue", "titleTh": "บทสนทนาตามสถานการณ์สั้น", "targetPracticeCount": 15 }
+          ]
+        },
+        {
+          "id": "long-conversations",
+          "titleTh": "บทสนทนาแบบยาว (Long Conversations)",
+          "itemCount": 10,
+          "choiceCount": 4,
+          "scoringMode": "mcq",
+          "order": 3,
+          "subtopics": [
+            { "id": "extended-dialogue", "titleTh": "บทสนทนาเชิงวิชาการและชีวิตประจำวัน", "targetPracticeCount": 15 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reading",
+      "titleTh": "ทักษะการอ่าน (Reading Skill)",
+      "timeLimitMin": 30,
+      "maxScore": 50,
+      "order": 2,
+      "sections": [
+        {
+          "id": "text-completion",
+          "titleTh": "เติมข้อความให้สมบูรณ์ (Text Completion)",
+          "itemCount": 15,
+          "choiceCount": 4,
+          "scoringMode": "mcq",
+          "order": 4,
+          "subtopics": [
+            { "id": "grammar-vocab-cloze", "titleTh": "ไวยากรณ์และคำศัพท์ในบริบท", "targetPracticeCount": 15 }
+          ]
+        },
+        {
+          "id": "reading-comprehension",
+          "titleTh": "อ่านจับใจความ (Reading Comprehension)",
+          "itemCount": 15,
+          "choiceCount": 4,
+          "scoringMode": "mcq",
+          "order": 5,
+          "subtopics": [
+            { "id": "main-idea-inference", "titleTh": "ใจความสำคัญ การอนุมาน และน้ำเสียงผู้เขียน", "targetPracticeCount": 15 }
+          ]
+        }
+      ]
+    }
+  ]
+}

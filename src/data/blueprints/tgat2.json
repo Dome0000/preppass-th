@@ -1,0 +1,76 @@
+{
+  "exam": "tgat2",
+  "code": "TGAT2",
+  "titleTh": "การคิดอย่างมีเหตุผล",
+  "titleEn": "Critical & Logical Thinking",
+  "accentToken": "violet",
+  "totalItems": 80,
+  "totalTimeMin": 60,
+  "maxScore": 100,
+  "combinedGroup": {
+    "id": "tgat",
+    "titleTh": "TGAT รวม 3 พาร์ต (180 นาที)",
+    "totalTimeMin": 180
+  },
+  "coverageReady": false,
+  "source": "https://www.mytcas.com/blueprint/tgat2-92/",
+  "lastVerified": "2026-12-23",
+  "notes": [
+    "ยืนยันโครงสร้าง 80 ข้อ / 60 นาที / 5 ตัวเลือก / 100 คะแนน จาก mytcas.com (4 ด้าน ด้านละ 20 ข้อ)"
+  ],
+  "parts": [
+    {
+      "id": "critical-thinking",
+      "titleTh": "การคิดอย่างมีเหตุผล (4 สมรรถนะ)",
+      "timeLimitMin": 60,
+      "maxScore": 100,
+      "order": 1,
+      "sections": [
+        {
+          "id": "verbal",
+          "titleTh": "ความสามารถทางภาษา",
+          "itemCount": 20,
+          "choiceCount": 5,
+          "scoringMode": "mcq",
+          "order": 1,
+          "subtopics": [
+            { "id": "verbal-usage", "titleTh": "การสื่อความหมาย การใช้ภาษา และการสรุปความ", "targetPracticeCount": 15 }
+          ]
+        },
+        {
+          "id": "numerical",
+          "titleTh": "ความสามารถทางตัวเลข",
+          "itemCount": 20,
+          "choiceCount": 5,
+          "scoringMode": "mcq",
+          "order": 2,
+          "subtopics": [
+            { "id": "number-series-quant", "titleTh": "อนุกรม การเปรียบเทียบเชิงปริมาณ และโจทย์ปัญหา", "targetPracticeCount": 15 }
+          ]
+        },
+        {
+          "id": "spatial",
+          "titleTh": "ความสามารถทางมิติสัมพันธ์",
+          "itemCount": 20,
+          "choiceCount": 5,
+          "scoringMode": "mcq",
+          "order": 3,
+          "subtopics": [
+            { "id": "folding-rotation", "titleTh": "การพับกล่อง การหมุนภาพ 3 มิติ และแบบรูป", "targetPracticeCount": 15 }
+          ]
+        },
+        {
+          "id": "reasoning",
+          "titleTh": "ความสามารถทางเหตุผล",
+          "itemCount": 20,
+          "choiceCount": 5,
+          "scoringMode": "mcq",
+          "order": 4,
+          "subtopics": [
+            { "id": "logic-deduction", "titleTh": "อนุกรมภาพ ตรรกศาสตร์ และเงื่อนไขสัญลักษณ์", "targetPracticeCount": 15 }
+          ]
+        }
+      ]
+    }
+  ]
+}
