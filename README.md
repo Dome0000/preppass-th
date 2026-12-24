@@ -1,12 +1,28 @@
 # PrepPass TH — แอปเตรียมสอบ TCAS (TGAT / TPAT)
 
+[![CI](https://github.com/Dome0000/preppass-th/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Dome0000/preppass-th/actions/workflows/ci.yml)
+[![Deploy to GitHub Pages](https://github.com/Dome0000/preppass-th/actions/workflows/deploy.yml/badge.svg?branch=main)](https://github.com/Dome0000/preppass-th/actions/workflows/deploy.yml)
+
 เว็บแอปพลิเคชันแบบ Static SPA (Progressive Web App) สำหรับนักเรียนไทยระดับ ม.5–ม.6 ที่เตรียมตัวสอบ **TCAS (TCAS70)** รวมบทเรียนสรุปเทคนิค การฝึกทำข้อสอบแยกบทพร้อมเฉลยละเอียดทีละตัวเลือก คลังข้อผิดแบบเว้นระยะ (Leitner SRS 5 กล่อง) และสนามสอบจำลอง (Mock Exam) ที่จำลองโครงสร้าง เวลา และระบบคิดคะแนนตาม Blueprint ทางการ **ฟรี 100% ไม่มีโฆษณา ไม่มีเซิร์ฟเวอร์ภายนอก ข้อมูลทั้งหมดอยู่ในเครื่องของคุณ และใช้งานแบบออฟไลน์ได้**
 
 ---
 
 ## Live Demo
 
-- **GitHub Pages:** `https://Dome0000.github.io/preppass-th/` *(เปิดใช้งานผ่าน GitHub Actions เมื่อพุชขึ้น `main`)*
+- **GitHub Pages:** [https://dome0000.github.io/preppass-th/](https://dome0000.github.io/preppass-th/)
+- **Deploy:** อัตโนมัติผ่าน GitHub Actions เมื่อพุชขึ้น `main` (CI ตรวจ lint / typecheck / test / validate:content / build / E2E และ budget ก่อน deploy)
+
+---
+
+## Screenshots
+
+ภาพจริงจากเวอร์ชันที่ deploy บน GitHub Pages (mobile 375px / desktop 1280px):
+
+| Mobile (375px) | Desktop (1280px) |
+| :---: | :---: |
+| ![หน้าหลักบนมือถือ](./docs/screenshots/home-mobile.png) | ![หน้าหลักบนเดสก์ท็อป](./docs/screenshots/home-desktop.png) |
+| ![หน้าทำข้อสอบจำลองบนมือถือ](./docs/screenshots/mock-mobile.png) | ![หน้าทำข้อสอบจำลองบนเดสก์ท็อป](./docs/screenshots/mock-desktop.png) |
+| ![หน้าผลสอบบนมือถือ](./docs/screenshots/results-mobile.png) | ![หน้าผลสอบบนเดสก์ท็อป](./docs/screenshots/results-desktop.png) |
 
 ---
 
@@ -118,10 +134,12 @@ preppass-th/
 
 ## Deployment (GitHub Pages)
 
-โปรเจกต์ตั้งค่า workflow อัตโนมัติไว้ใน `.github/workflows/deploy.yml` เรียบร้อยแล้ว:
-1. พุชโค้ดขึ้น repository ชื่อ `preppass-th` บน GitHub
-2. ไปที่ **Settings → Pages → Build and deployment → Source: GitHub Actions**
-3. ทุกครั้งที่พุชขึ้น branch `main` ระบบจะตรวจสอบ `validate:content`, build ด้วย `VITE_BASE_PATH=/preppass-th/` และเผยแพร่อัตโนมัติ รองรับ deep link และการกด refresh ผ่าน `public/404.html`
+โปรเจกต์ deploy อัตโนมัติที่ [https://dome0000.github.io/preppass-th/](https://dome0000.github.io/preppass-th/) ผ่าน `.github/workflows/deploy.yml`:
+
+1. ทุกครั้งที่พุชขึ้น branch `main` workflow จะรันตามลำดับ: `npm ci` → `npm run lint` → `npm run typecheck` → `npm run test` → `npm run validate:content` → `npm run build` (ด้วย `VITE_BASE_PATH=/preppass-th/`) → ตรวจ budget initial JS (< 200 KB gzip) → `actions/configure-pages` → `actions/upload-pages-artifact` → `actions/deploy-pages`
+2. GitHub Pages ตั้งเป็น **Source: GitHub Actions** แล้ว (repo `Dome0000/preppass-th`)
+3. Deep link และการกด refresh รอดชีวิตผ่าน `public/404.html` (SPA fallback) + React Router `basename="/preppass-th/"`
+4. PWA manifest มีไอคอน PNG 192×192 / 512×512 และ maskable 512×512, favicon, Open Graph/Twitter meta ภาษาไทย (`og-cover.png`), `robots.txt` และ `sitemap.xml`
 
 ---
 
