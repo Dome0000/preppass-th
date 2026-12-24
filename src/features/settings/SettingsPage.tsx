@@ -42,6 +42,7 @@ export default function SettingsPage(): React.ReactElement {
 
   const blueprints = React.useMemo(() => getAllBlueprints(), []);
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
+  const resetReturnFocusRef = React.useRef<HTMLButtonElement | null>(null);
 
   const [targetExams, setTargetExams] = React.useState<string[]>(profile.targetExams);
   const [examDate, setExamDate] = React.useState<string>(profile.examDate);
@@ -51,6 +52,13 @@ export default function SettingsPage(): React.ReactElement {
   );
   const [resetOpen, setResetOpen] = React.useState(false);
   const [deferredPrompt, setDeferredPrompt] = React.useState<BeforeInstallPromptEvent | null>(null);
+
+  React.useEffect(() => {
+    setTargetExams(profile.targetExams);
+    setExamDate(profile.examDate);
+    setDailyGoal(profile.dailyGoal);
+    setTargetScores(profile.targetScores);
+  }, [profile]);
 
   React.useEffect(() => {
     const handler = (e: Event) => {
@@ -79,8 +87,10 @@ export default function SettingsPage(): React.ReactElement {
     const a = document.createElement('a');
     a.href = url;
     a.download = `preppass-th-backup-${getTodayIsoDate()}.json`;
+    document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(url);
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     pushToast(STRINGS.settings.exportSuccess, 'success');
   };
 
@@ -138,9 +148,9 @@ export default function SettingsPage(): React.ReactElement {
                   )
                 }
                 className={cn(
-                  'min-h-[40px] rounded-xl border px-3 text-xs font-semibold transition',
+                  'min-h-[44px] rounded-xl border px-3 text-xs font-semibold transition',
                   active
-                    ? 'border-brand bg-brand text-white'
+                    ? 'border-brand-solid bg-brand-solid text-white'
                     : 'border-border bg-surface text-ink-muted hover:text-ink',
                 )}
               >
@@ -152,7 +162,7 @@ export default function SettingsPage(): React.ReactElement {
 
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block text-xs font-semibold text-ink-muted">
-            {STRINGS.onboarding.stepDate}
+            {STRINGS.settings.examDateLabel}
             <input
               type="date"
               value={examDate}
@@ -167,7 +177,7 @@ export default function SettingsPage(): React.ReactElement {
               min={5}
               max={200}
               value={dailyGoal}
-              onChange={(e) => setDailyGoal(Math.max(5, Number(e.target.value)))}
+              onChange={(e) => setDailyGoal(Math.min(200, Math.max(5, Number(e.target.value))))}
               className="mt-1 min-h-[44px] w-full rounded-xl border border-border bg-paper px-3 text-sm text-ink"
             />
           </label>
@@ -176,7 +186,7 @@ export default function SettingsPage(): React.ReactElement {
         <div className="grid gap-3 sm:grid-cols-3">
           {blueprints.map((bp) => (
             <label key={bp.exam} className="block text-xs text-ink-muted">
-              เป้า {bp.code} (/{bp.maxScore})
+              {STRINGS.settings.targetShortPrefix} {bp.code} (/{bp.maxScore})
               <input
                 type="number"
                 min={0}
@@ -188,7 +198,7 @@ export default function SettingsPage(): React.ReactElement {
                     [bp.exam]: Math.min(bp.maxScore, Math.max(0, Number(e.target.value))),
                   }))
                 }
-                className="mt-1 min-h-[40px] w-full rounded-xl border border-border bg-paper px-3 text-sm text-ink"
+                className="mt-1 min-h-[44px] w-full rounded-xl border border-border bg-paper px-3 text-sm text-ink"
               />
             </label>
           ))}
@@ -208,7 +218,11 @@ export default function SettingsPage(): React.ReactElement {
 
         <div>
           <p className="mb-2 text-xs font-semibold text-ink-muted">{STRINGS.settings.themeLabel}</p>
-          <div className="grid grid-cols-3 gap-2">
+          <div
+            role="group"
+            aria-label={STRINGS.settings.themeLabel}
+            className="grid grid-cols-3 gap-2"
+          >
             {(
               [
                 ['light', STRINGS.settings.themeLight, Sun],
@@ -219,6 +233,7 @@ export default function SettingsPage(): React.ReactElement {
               <button
                 key={val}
                 type="button"
+                aria-pressed={settings.theme === val}
                 onClick={() => void updateSettings({ theme: val })}
                 className={cn(
                   'flex min-h-[44px] items-center justify-center gap-2 rounded-xl border text-xs font-semibold transition',
@@ -238,7 +253,11 @@ export default function SettingsPage(): React.ReactElement {
           <p className="mb-2 text-xs font-semibold text-ink-muted">
             {STRINGS.settings.fontSizeLabel}
           </p>
-          <div className="grid grid-cols-3 gap-2">
+          <div
+            role="group"
+            aria-label={STRINGS.settings.fontSizeLabel}
+            className="grid grid-cols-3 gap-2"
+          >
             {(
               [
                 ['sm', STRINGS.settings.fontSm],
@@ -249,6 +268,7 @@ export default function SettingsPage(): React.ReactElement {
               <button
                 key={val}
                 type="button"
+                aria-pressed={settings.fontSize === val}
                 onClick={() => void updateSettings({ fontSize: val })}
                 className={cn(
                   'min-h-[44px] rounded-xl border text-xs font-semibold transition',
@@ -262,7 +282,7 @@ export default function SettingsPage(): React.ReactElement {
             ))}
           </div>
           <p className="reading-prose mt-3 rounded-xl border border-border bg-surface-muted/40 p-3 text-ink">
-            ตัวอย่างขนาดตัวอักษรสำหรับอ่านบทความภาษาไทยและข้อสอบเชื่อมโยง (Sarabun / IBM Plex Sans Thai)
+            {STRINGS.settings.fontPreviewText}
           </p>
         </div>
       </Card>
@@ -289,7 +309,13 @@ export default function SettingsPage(): React.ReactElement {
             className="hidden"
             onChange={(e) => void handleImport(e)}
           />
-          <Button variant="danger" onClick={() => setResetOpen(true)}>
+          <Button
+            variant="danger"
+            onClick={(e) => {
+              resetReturnFocusRef.current = e.currentTarget;
+              setResetOpen(true);
+            }}
+          >
             <Trash2 className="h-4 w-4" />
             {STRINGS.settings.resetBtn}
           </Button>
@@ -310,19 +336,19 @@ export default function SettingsPage(): React.ReactElement {
               <kbd className="rounded border border-border bg-surface-muted px-1.5 py-0.5 font-mono text-ink">
                 1–5
               </kbd>{' '}
-              เลือกตัวเลือกคำตอบ
+              {STRINGS.settings.shortcutSelectChoice}
             </li>
             <li>
               <kbd className="rounded border border-border bg-surface-muted px-1.5 py-0.5 font-mono text-ink">
                 F
               </kbd>{' '}
-              ปักธงทบทวนข้อปัจจุบัน
+              {STRINGS.settings.shortcutFlagItem}
             </li>
             <li>
               <kbd className="rounded border border-border bg-surface-muted px-1.5 py-0.5 font-mono text-ink">
                 ← / →
               </kbd>{' '}
-              เลื่อนไปข้อก่อนหน้า / ถัดไป
+              {STRINGS.settings.shortcutNavigateItem}
             </li>
           </ul>
         </Card>
@@ -353,6 +379,11 @@ export default function SettingsPage(): React.ReactElement {
         <DialogContent
           title={STRINGS.settings.resetConfirmTitle}
           description={STRINGS.settings.resetConfirmDesc}
+          onCloseAutoFocus={(e) => {
+            e.preventDefault();
+            const el = resetReturnFocusRef.current;
+            if (el?.isConnected) el.focus();
+          }}
         >
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={() => setResetOpen(false)}>

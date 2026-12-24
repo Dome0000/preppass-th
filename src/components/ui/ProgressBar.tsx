@@ -27,7 +27,7 @@ export function ProgressBar({
     >
       <RadixProgress.Indicator
         className={cn(
-          'h-full rounded-full bg-brand transition-transform duration-300',
+          'h-full rounded-full bg-brand-solid transition-transform duration-300',
           barClassName,
         )}
         style={{ transform: `translateX(-${100 - pct}%)` }}

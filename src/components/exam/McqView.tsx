@@ -2,6 +2,7 @@ import * as React from 'react';
 import { CheckCircle2, XCircle } from 'lucide-react';
 import type { Choice } from '@/lib/schema';
 import { sanitizeSvg } from '@/lib/sanitize';
+import { STRINGS } from '@/lib/strings';
 import { cn } from '@/lib/utils';
 import { RichText } from './RichText';
 
@@ -13,6 +14,7 @@ export interface McqChoicesProps {
   disabled?: boolean;
   onSelect: (choiceId: string) => void;
   showShortcutHints?: boolean;
+  groupLabel?: string;
 }
 
 export function McqChoices({
@@ -23,9 +25,14 @@ export function McqChoices({
   disabled = false,
   onSelect,
   showShortcutHints = false,
+  groupLabel,
 }: McqChoicesProps): React.ReactElement {
   return (
-    <div role="radiogroup" className="space-y-2.5">
+    <div
+      role="radiogroup"
+      aria-label={groupLabel ?? STRINGS.a11y.choicesGroup}
+      className="space-y-2.5"
+    >
       {choices.map((choice, index) => {
         const isSelected = selectedId === choice.id;
         const isCorrect = showFeedback && correctId === choice.id;
@@ -59,11 +66,11 @@ export function McqChoices({
               className={cn(
                 'mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border text-xs font-bold',
                 isSelected && !showFeedback
-                  ? 'border-brand bg-brand text-white'
+                  ? 'border-brand-solid bg-brand-solid text-white'
                   : isCorrect
-                    ? 'border-emerald-600 bg-emerald-600 text-white'
+                    ? 'border-emerald-700 bg-emerald-700 text-white'
                     : isWrongSelected
-                      ? 'border-rose-600 bg-rose-600 text-white'
+                      ? 'border-rose-700 bg-rose-700 text-white'
                       : 'border-border bg-surface-muted text-ink-muted',
               )}
             >
@@ -87,7 +94,7 @@ export function McqChoices({
             </div>
 
             {showShortcutHints && !showFeedback ? (
-              <kbd className="hidden rounded border border-border bg-surface-muted px-1.5 py-0.5 text-[10px] font-medium text-ink-muted sm:inline-block">
+              <kbd className="hidden rounded border border-border bg-surface-muted px-1.5 py-0.5 text-xs font-medium text-ink-muted sm:inline-block">
                 {index + 1}
               </kbd>
             ) : null}

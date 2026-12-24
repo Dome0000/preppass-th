@@ -33,24 +33,31 @@ export default function LessonReaderPage(): React.ReactElement {
         setLoading(false);
         return;
       }
-      const pack = await loadExamContent(exam);
-      const found = pack.lessons.find((l) => l.id === lessonId) ?? null;
-      const allQs = [...pack.practice, ...Object.values(pack.mocks).flatMap((m) => m.questions)];
-      const checkQs = found
-        ? found.checkQuizIds
-            .map((id) => allQs.find((q) => q.id === id))
-            .filter((q): q is Question => Boolean(q))
-        : [];
-      const [bm, prog] = await Promise.all([
-        db.bookmarks.get(`lesson:${lessonId}`),
-        db.lessonProgress.get(lessonId),
-      ]);
-      if (!active) return;
-      setLesson(found);
-      setQuizQuestions(checkQs);
-      setIsBookmarked(Boolean(bm));
-      setCompleted(Boolean(prog));
-      setLoading(false);
+      try {
+        const pack = await loadExamContent(exam);
+        const found = pack.lessons.find((l) => l.id === lessonId) ?? null;
+        const allQs = [...pack.practice, ...Object.values(pack.mocks).flatMap((m) => m.questions)];
+        const checkQs = found
+          ? found.checkQuizIds
+              .map((id) => allQs.find((q) => q.id === id))
+              .filter((q): q is Question => Boolean(q))
+          : [];
+        const [bm, prog] = await Promise.all([
+          db.bookmarks.get(`lesson:${lessonId}`),
+          db.lessonProgress.get(lessonId),
+        ]);
+        if (!active) return;
+        setLesson(found);
+        setQuizQuestions(checkQs);
+        setIsBookmarked(Boolean(bm));
+        setCompleted(Boolean(prog));
+        setLoading(false);
+      } catch {
+        if (!active) return;
+        setLesson(null);
+        setQuizQuestions([]);
+        setLoading(false);
+      }
     }
     void load();
     return () => {
@@ -127,15 +134,22 @@ export default function LessonReaderPage(): React.ReactElement {
         </Button>
 
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1 rounded-xl border border-border bg-surface p-1">
+          <div
+            role="group"
+            aria-label={STRINGS.a11y.fontSizeGroup}
+            className="flex items-center gap-1 rounded-xl border border-border bg-surface p-1"
+          >
             <Type className="ml-1.5 h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
             {(['sm', 'md', 'lg'] as const).map((sz) => (
               <button
                 key={sz}
                 type="button"
+                aria-pressed={settings.fontSize === sz}
                 onClick={() => void updateSettings({ fontSize: sz })}
-                className={`rounded-lg px-2 py-1 text-xs font-semibold ${
-                  settings.fontSize === sz ? 'bg-brand text-white' : 'text-ink-muted hover:text-ink'
+                className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg px-2 text-xs font-semibold ${
+                  settings.fontSize === sz
+                    ? 'bg-brand-solid text-white'
+                    : 'text-ink-muted hover:text-ink'
                 }`}
               >
                 {sz === 'sm'

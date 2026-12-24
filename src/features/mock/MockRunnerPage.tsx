@@ -9,22 +9,23 @@ import {
   Flag,
   LayoutGrid,
   LogOut,
-  X,
 } from 'lucide-react';
 import { QuestionPalette, QuestionRenderer } from '@/components/exam';
 import { Badge, Button, Dialog, DialogContent, ErrorState, LoadingState } from '@/components/ui';
-import { loadAllExamContents } from '@/data/registry';
-import { isQuestionAnswered } from '@/engine/scoring';
+import { loadMultipleExamContents } from '@/data/registry';
+import { countAnsweredItems, countQuestionItems, countUnansweredItems } from '@/engine/scoring';
 import { finalizeAndPersistSession } from '@/engine/sessionPersistence';
-import { computeRemainingSeconds, isFiveMinuteWarning, isTimeUp } from '@/engine/timer';
+import { computeRemainingExactSeconds, isFiveMinuteWarning, isTimeUp } from '@/engine/timer';
 import { db } from '@/lib/db';
 import type { ExamSessionRecord, Question, QuestionAnswer } from '@/lib/schema';
 import { STRINGS } from '@/lib/strings';
+import { useAppStore } from '@/lib/store';
 import { cn, formatDurationClock } from '@/lib/utils';
 
 export default function MockRunnerPage(): React.ReactElement {
   const { sessionId } = useParams<{ sessionId: string }>();
   const navigate = useNavigate();
+  const pushToast = useAppStore((s) => s.pushToast);
 
   const [session, setSession] = React.useState<ExamSessionRecord | null>(null);
   const [questions, setQuestions] = React.useState<Question[]>([]);
@@ -40,15 +41,38 @@ export default function MockRunnerPage(): React.ReactElement {
   const sessionRef = React.useRef<ExamSessionRecord | null>(null);
   const questionsRef = React.useRef<Question[]>([]);
   const itemEnteredAtRef = React.useRef<number>(Date.now());
+  const deadlineMsRef = React.useRef<number | null>(null);
   const submittedRef = React.useRef(false);
   const announcedMilestonesRef = React.useRef<Set<number>>(new Set());
+  const modalOpenRef = React.useRef(false);
+  const paletteBtnRef = React.useRef<HTMLButtonElement | null>(null);
+  const submitReturnFocusRef = React.useRef<HTMLButtonElement | null>(null);
+  const exitReturnFocusRef = React.useRef<HTMLButtonElement | null>(null);
 
   sessionRef.current = session;
   questionsRef.current = questions;
+  modalOpenRef.current = submitOpen || exitOpen || paletteOpen;
+
+  const getLiveRemainingExact = React.useCallback((nowMs: number = Date.now()): number | null => {
+    if (deadlineMsRef.current === null) return null;
+    return Math.max(0, (deadlineMsRef.current - nowMs) / 1000);
+  }, []);
+
+  const getLiveRemainingDisplay = React.useCallback(
+    (nowMs: number = Date.now()): number | null => {
+      const exact = getLiveRemainingExact(nowMs);
+      return exact === null ? null : Math.ceil(exact);
+    },
+    [getLiveRemainingExact],
+  );
 
   // Load session + questions + compute drift-corrected remaining time
   React.useEffect(() => {
     let active = true;
+    setLoading(true);
+    setError(null);
+    deadlineMsRef.current = null;
+    submittedRef.current = false;
     async function load() {
       if (!sessionId) {
         setError(STRINGS.common.errorGeneric);
@@ -66,7 +90,9 @@ export default function MockRunnerPage(): React.ReactElement {
         return;
       }
 
-      const allPacks = await loadAllExamContents();
+      const neededExams =
+        record.mode === 'combined-mock' ? ['tgat1', 'tgat2', 'tgat3'] : [record.exam];
+      const allPacks = await loadMultipleExamContents(neededExams);
       const qMap = new Map<string, Question>();
       for (const pack of allPacks) {
         for (const q of pack.practice) qMap.set(q.id, q);
@@ -81,26 +107,41 @@ export default function MockRunnerPage(): React.ReactElement {
 
       if (!active) return;
 
-      const restoredRemaining =
+      const now = Date.now();
+      const restoredExact =
         record.remainingSec !== null
-          ? computeRemainingSeconds(record.remainingSec, record.lastSavedAt, Date.now())
+          ? computeRemainingExactSeconds(record.remainingSec, record.lastSavedAt, now)
           : null;
+      deadlineMsRef.current = restoredExact !== null ? now + restoredExact * 1000 : null;
+      const restoredDisplay = restoredExact !== null ? Math.ceil(restoredExact) : null;
+
+      // Reset milestone tracker per session and pre-skip milestones already <= initial remaining time
+      announcedMilestonesRef.current = new Set();
+      if (restoredDisplay !== null) {
+        for (const m of [900, 300, 60]) {
+          if (restoredDisplay <= m) announcedMilestonesRef.current.add(m);
+        }
+      }
 
       const hydratedRecord: ExamSessionRecord = {
         ...record,
-        remainingSec: restoredRemaining,
-        lastSavedAt: Date.now(),
+        remainingSec: restoredExact,
+        lastSavedAt: now,
       };
       await db.sessions.put(hydratedRecord);
 
       setSession(hydratedRecord);
       setQuestions(orderedQuestions);
-      setRemainingSec(restoredRemaining);
-      itemEnteredAtRef.current = Date.now();
+      setRemainingSec(restoredDisplay);
+      itemEnteredAtRef.current = now;
       setLoading(false);
     }
 
-    void load();
+    void load().catch(() => {
+      if (!active) return;
+      setError(STRINGS.common.errorGeneric);
+      setLoading(false);
+    });
     return () => {
       active = false;
     };
@@ -123,6 +164,7 @@ export default function MockRunnerPage(): React.ReactElement {
   }, []);
 
   const persistSession = React.useCallback((next: ExamSessionRecord) => {
+    sessionRef.current = next;
     setSession(next);
     void db.sessions.put(next);
   }, []);
@@ -131,61 +173,73 @@ export default function MockRunnerPage(): React.ReactElement {
     if (submittedRef.current || !sessionRef.current) return;
     submittedRef.current = true;
     setSubmitting(true);
-    const flushed = flushItemTime({
-      ...sessionRef.current,
-      remainingSec: remainingSec ?? sessionRef.current.remainingSec,
-    });
-    const { completedSession } = await finalizeAndPersistSession(flushed, questionsRef.current);
-    navigate(`/results/${completedSession.id}`, { replace: true });
-  }, [flushItemTime, navigate, remainingSec]);
+    try {
+      const liveExact = getLiveRemainingExact();
+      const flushed = flushItemTime({
+        ...sessionRef.current,
+        remainingSec: liveExact ?? sessionRef.current.remainingSec,
+      });
+      const { completedSession } = await finalizeAndPersistSession(flushed, questionsRef.current);
+      navigate(`/results/${completedSession.id}`, { replace: true });
+    } catch {
+      submittedRef.current = false;
+      setSubmitting(false);
+      pushToast(STRINGS.common.errorGeneric, 'error');
+    }
+  }, [flushItemTime, getLiveRemainingExact, navigate, pushToast]);
 
-  // Drift-corrected wall-clock interval
-  React.useEffect(() => {
-    if (loading || !session || session.remainingSec === null) return;
+  const checkTimerTick = React.useCallback(() => {
+    const nextRem = getLiveRemainingDisplay();
+    if (nextRem === null || submittedRef.current) return;
+    setRemainingSec(nextRem);
 
-    const interval = window.setInterval(() => {
-      const curr = sessionRef.current;
-      if (!curr || curr.remainingSec === null) return;
-      const nextRem = computeRemainingSeconds(curr.remainingSec, curr.lastSavedAt, Date.now());
-      setRemainingSec(nextRem);
-
-      // Accessible screen-reader milestone announcements
-      for (const milestone of [900, 300, 60]) {
-        if (
-          nextRem <= milestone &&
-          nextRem > milestone - 3 &&
-          !announcedMilestonesRef.current.has(milestone)
-        ) {
-          announcedMilestonesRef.current.add(milestone);
-          setSrAnnouncement(`${Math.ceil(milestone / 60)} ${STRINGS.common.minutes}`);
+    // Announce the lowest crossed milestone (even after background tab suspension)
+    for (const milestone of [60, 300, 900]) {
+      if (nextRem <= milestone && !announcedMilestonesRef.current.has(milestone)) {
+        announcedMilestonesRef.current.add(milestone);
+        // Mark any higher unannounced milestones as skipped so only lowest relevant fires
+        for (const higher of [60, 300, 900]) {
+          if (higher > milestone) announcedMilestonesRef.current.add(higher);
         }
+        if (nextRem > 0) {
+          const mins = Math.max(1, Math.ceil(nextRem / 60));
+          setSrAnnouncement(`${STRINGS.a11y.timerRemaining} ${mins} ${STRINGS.common.minutes}`);
+        }
+        break;
       }
+    }
 
-      if (isTimeUp(nextRem)) {
-        window.clearInterval(interval);
-        void handleFinalizeSubmit();
-      }
-    }, 1000);
+    if (isTimeUp(nextRem)) {
+      void handleFinalizeSubmit();
+    }
+  }, [getLiveRemainingDisplay, handleFinalizeSubmit]);
 
+  // Drift-corrected wall-clock interval (never torn down on individual answer/flag updates)
+  const hasTimer = !loading && deadlineMsRef.current !== null;
+  React.useEffect(() => {
+    if (!hasTimer) return;
+    checkTimerTick();
+    const interval = window.setInterval(checkTimerTick, 1000);
     return () => window.clearInterval(interval);
-  }, [loading, session, handleFinalizeSubmit]);
+  }, [hasTimer, checkTimerTick]);
 
-  // Periodic autosave & visibilitychange persistence
+  // Periodic autosave & visibilitychange persistence + immediate foreground catch-up
   React.useEffect(() => {
     const saveNow = () => {
       const curr = sessionRef.current;
       if (!curr || submittedRef.current) return;
-      const nextRem =
-        curr.remainingSec !== null
-          ? computeRemainingSeconds(curr.remainingSec, curr.lastSavedAt, Date.now())
-          : null;
+      const nextRem = getLiveRemainingExact();
       const updated = flushItemTime({ ...curr, remainingSec: nextRem });
       sessionRef.current = updated;
       void db.sessions.put(updated);
     };
 
     const onVisibility = () => {
-      if (document.visibilityState === 'hidden') saveNow();
+      if (document.visibilityState === 'hidden') {
+        saveNow();
+      } else if (document.visibilityState === 'visible') {
+        checkTimerTick();
+      }
     };
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('beforeunload', saveNow);
@@ -193,7 +247,7 @@ export default function MockRunnerPage(): React.ReactElement {
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('beforeunload', saveNow);
     };
-  }, [flushItemTime]);
+  }, [checkTimerTick, flushItemTime, getLiveRemainingExact]);
 
   const currentQuestion = session ? questions[session.currentIndex] : undefined;
 
@@ -202,18 +256,14 @@ export default function MockRunnerPage(): React.ReactElement {
       const curr = sessionRef.current;
       const q = curr ? questionsRef.current[curr.currentIndex] : undefined;
       if (!curr || !q) return;
-      const nextRem =
-        curr.remainingSec !== null
-          ? computeRemainingSeconds(curr.remainingSec, curr.lastSavedAt, Date.now())
-          : null;
       const updated = flushItemTime({
         ...curr,
-        remainingSec: nextRem,
+        remainingSec: getLiveRemainingExact(),
         answers: { ...curr.answers, [q.id]: answer },
       });
       persistSession(updated);
     },
-    [flushItemTime, persistSession],
+    [flushItemTime, getLiveRemainingExact, persistSession],
   );
 
   const handleToggleFlag = React.useCallback(() => {
@@ -224,38 +274,38 @@ export default function MockRunnerPage(): React.ReactElement {
     const nextFlags = exists
       ? curr.flaggedIds.filter((id) => id !== q.id)
       : [...curr.flaggedIds, q.id];
-    const nextRem =
-      curr.remainingSec !== null
-        ? computeRemainingSeconds(curr.remainingSec, curr.lastSavedAt, Date.now())
-        : null;
-    persistSession(flushItemTime({ ...curr, remainingSec: nextRem, flaggedIds: nextFlags }));
-  }, [flushItemTime, persistSession]);
+    persistSession(
+      flushItemTime({ ...curr, remainingSec: getLiveRemainingExact(), flaggedIds: nextFlags }),
+    );
+  }, [flushItemTime, getLiveRemainingExact, persistSession]);
 
   const handleJump = React.useCallback(
     (index: number) => {
       const curr = sessionRef.current;
       if (!curr) return;
       const clamped = Math.max(0, Math.min(questionsRef.current.length - 1, index));
-      const nextRem =
-        curr.remainingSec !== null
-          ? computeRemainingSeconds(curr.remainingSec, curr.lastSavedAt, Date.now())
-          : null;
-      persistSession(flushItemTime({ ...curr, remainingSec: nextRem, currentIndex: clamped }));
+      persistSession(
+        flushItemTime({ ...curr, remainingSec: getLiveRemainingExact(), currentIndex: clamped }),
+      );
       setPaletteOpen(false);
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     },
-    [flushItemTime, persistSession],
+    [flushItemTime, getLiveRemainingExact, persistSession],
   );
 
   // Keyboard shortcuts: 1-5 select choice, F flag, ArrowLeft/ArrowRight navigate
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (modalOpenRef.current) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
         (target.tagName === 'INPUT' ||
           target.tagName === 'TEXTAREA' ||
           target.tagName === 'SELECT' ||
-          target.isContentEditable)
+          target.isContentEditable ||
+          target.closest('[role="dialog"]'))
       ) {
         return;
       }
@@ -302,16 +352,29 @@ export default function MockRunnerPage(): React.ReactElement {
   const fiveMinWarn = isFiveMinuteWarning(remainingSec, session.timeLimitSec);
   const timeUpNow = isTimeUp(remainingSec);
   const isFlagged = session.flaggedIds.includes(currentQuestion.id);
-  const answeredCount = questions.filter((q) =>
-    isQuestionAnswered(q, session.answers[q.id]),
+  const answeredCount = questions.filter(
+    (q) => countAnsweredItems(q, session.answers[q.id]) > 0,
   ).length;
-  const unansweredCount = questions.length - answeredCount;
+  const unansweredCount = questions.reduce(
+    (acc, q) => acc + countUnansweredItems(q, session.answers[q.id]),
+    0,
+  );
+
+  const totalBlueprintItems = questions.reduce((acc, q) => acc + countQuestionItems(q), 0);
+  const timerClock = remainingSec !== null ? formatDurationClock(remainingSec) : '';
 
   return (
     <div className="flex min-h-screen flex-col bg-paper">
-      {/* Screen-reader milestone announcements */}
+      {/* Screen-reader milestone & question-change announcements */}
       <div className="sr-only" aria-live="polite" role="status">
         {srAnnouncement}
+      </div>
+      <div className="sr-only" aria-live="polite" role="status">
+        {STRINGS.a11y.questionChanged(
+          session.currentIndex + 1,
+          questions.length,
+          STRINGS.common.questionTypes[currentQuestion.type],
+        )}
       </div>
 
       {/* Sticky Focus Header */}
@@ -322,38 +385,47 @@ export default function MockRunnerPage(): React.ReactElement {
               variant="ghost"
               size="icon"
               aria-label={STRINGS.mock.exitMockBtn}
-              onClick={() => setExitOpen(true)}
+              onClick={(e) => {
+                exitReturnFocusRef.current = e.currentTarget;
+                setExitOpen(true);
+              }}
             >
               <LogOut className="h-4 w-4" />
             </Button>
             <div className="min-w-0">
               <p className="truncate text-sm font-bold text-ink">{session.titleTh}</p>
-              <p className="text-[11px] text-ink-muted">
-                {STRINGS.common.items} {session.currentIndex + 1} / {questions.length} •{' '}
-                {STRINGS.mock.autosaved}
+              <p className="truncate text-xs text-ink-muted">
+                {STRINGS.common.items} {session.currentIndex + 1} / {questions.length}
+                {totalBlueprintItems !== questions.length
+                  ? ` (${totalBlueprintItems} ${STRINGS.common.items})`
+                  : ''}
+                <span className="hidden sm:inline"> • {STRINGS.mock.autosaved}</span>
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {remainingSec !== null ? (
               <div
                 data-testid="mock-timer"
+                role="timer"
+                aria-label={`${STRINGS.a11y.timerRemaining} ${timerClock}`}
                 className={cn(
-                  'inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 font-mono text-sm font-bold',
+                  'inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-2.5 py-1.5 font-mono text-sm font-bold sm:px-3',
                   fiveMinWarn || timeUpNow
                     ? 'border-rose-400 bg-rose-50 text-rose-700 dark:border-rose-700 dark:bg-rose-950/60 dark:text-rose-200'
                     : 'border-border bg-surface-muted text-ink',
                 )}
               >
                 <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{formatDurationClock(remainingSec)}</span>
+                <span>{timerClock}</span>
               </div>
             ) : null}
 
             <Button
+              ref={paletteBtnRef}
               variant="outline"
-              size="sm"
+              size="icon"
               onClick={() => setPaletteOpen((o) => !o)}
               aria-label={STRINGS.mock.paletteTitle}
               className="lg:hidden"
@@ -364,8 +436,12 @@ export default function MockRunnerPage(): React.ReactElement {
             <Button
               size="sm"
               aria-label={STRINGS.mock.submitExamCta}
-              onClick={() => setSubmitOpen(true)}
+              onClick={(e) => {
+                submitReturnFocusRef.current = e.currentTarget;
+                setSubmitOpen(true);
+              }}
               disabled={submitting}
+              className="min-w-[44px]"
             >
               <CheckCircle2 className="h-4 w-4" />
               <span className="hidden sm:inline">{STRINGS.mock.submitExamCta}</span>
@@ -393,7 +469,7 @@ export default function MockRunnerPage(): React.ReactElement {
       ) : null}
 
       {/* Exam Body + Desktop Palette Sidebar */}
-      <div className="mx-auto grid w-full max-w-6xl flex-1 gap-6 px-4 py-5 sm:px-6 lg:grid-cols-[1fr_270px]">
+      <div className="mx-auto grid w-full max-w-6xl flex-1 gap-6 px-4 py-5 sm:px-6 lg:grid-cols-[1fr_292px]">
         <div className="min-w-0 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
@@ -441,7 +517,12 @@ export default function MockRunnerPage(): React.ReactElement {
                 <ArrowRight className="h-4 w-4" />
               </Button>
             ) : (
-              <Button onClick={() => setSubmitOpen(true)}>
+              <Button
+                onClick={(e) => {
+                  submitReturnFocusRef.current = e.currentTarget;
+                  setSubmitOpen(true);
+                }}
+              >
                 <CheckCircle2 className="h-4 w-4" />
                 {STRINGS.mock.submitExamCta}
               </Button>
@@ -466,39 +547,36 @@ export default function MockRunnerPage(): React.ReactElement {
         </aside>
       </div>
 
-      {/* Mobile Slide-Up Question Palette */}
-      {paletteOpen ? (
-        <div className="fixed inset-0 z-40 flex flex-col justify-end bg-slate-950/50 lg:hidden">
-          <div className="max-h-[75vh] overflow-y-auto rounded-t-3xl border-t border-border bg-surface p-5 shadow-2xl">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-base font-bold text-ink">
-                {STRINGS.mock.paletteTitle} ({answeredCount}/{questions.length})
-              </h2>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={STRINGS.common.close}
-                onClick={() => setPaletteOpen(false)}
-              >
-                <X className="h-5 w-5" />
-              </Button>
-            </div>
-            <QuestionPalette
-              questions={questions}
-              answers={session.answers}
-              flaggedIds={session.flaggedIds}
-              currentIndex={session.currentIndex}
-              onSelect={handleJump}
-            />
-          </div>
-        </div>
-      ) : null}
+      {/* Mobile Slide-Up Question Palette (Radix Dialog for focus trap & backdrop dismiss) */}
+      <Dialog open={paletteOpen} onOpenChange={setPaletteOpen}>
+        <DialogContent
+          title={`${STRINGS.mock.paletteTitle} (${answeredCount}/${questions.length})`}
+          onCloseAutoFocus={(e) => {
+            e.preventDefault();
+            paletteBtnRef.current?.focus();
+          }}
+          className="bottom-0 left-0 right-0 top-auto max-h-[75vh] w-full max-w-none translate-x-0 translate-y-0 rounded-b-none rounded-t-3xl border-x-0 border-b-0 p-5 shadow-2xl lg:hidden"
+        >
+          <QuestionPalette
+            questions={questions}
+            answers={session.answers}
+            flaggedIds={session.flaggedIds}
+            currentIndex={session.currentIndex}
+            onSelect={handleJump}
+          />
+        </DialogContent>
+      </Dialog>
 
       {/* Confirm Submit Dialog */}
       <Dialog open={submitOpen} onOpenChange={setSubmitOpen}>
         <DialogContent
           title={STRINGS.mock.confirmSubmitTitle}
           description={STRINGS.mock.confirmSubmitDesc}
+          onCloseAutoFocus={(e) => {
+            e.preventDefault();
+            const el = submitReturnFocusRef.current;
+            if (el?.isConnected) el.focus();
+          }}
         >
           {unansweredCount > 0 ? (
             <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
@@ -519,19 +597,27 @@ export default function MockRunnerPage(): React.ReactElement {
 
       {/* Exit Pause Dialog */}
       <Dialog open={exitOpen} onOpenChange={setExitOpen}>
-        <DialogContent title={STRINGS.mock.exitMockTitle} description={STRINGS.mock.exitMockDesc}>
+        <DialogContent
+          title={STRINGS.mock.exitMockTitle}
+          description={STRINGS.mock.exitMockDesc}
+          onCloseAutoFocus={(e) => {
+            e.preventDefault();
+            const el = exitReturnFocusRef.current;
+            if (el?.isConnected) el.focus();
+          }}
+        >
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={() => setExitOpen(false)}>
               {STRINGS.common.cancel}
             </Button>
             <Button
               variant="secondary"
-              onClick={() => {
+              onClick={async () => {
                 if (sessionRef.current) {
-                  void db.sessions.put(
+                  await db.sessions.put(
                     flushItemTime({
                       ...sessionRef.current,
-                      remainingSec: remainingSec ?? sessionRef.current.remainingSec,
+                      remainingSec: getLiveRemainingExact(),
                     }),
                   );
                 }

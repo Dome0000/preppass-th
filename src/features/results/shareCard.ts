@@ -23,7 +23,7 @@ export function downloadResultCardPng(
 
   ctx.fillStyle = '#E0E7FF';
   ctx.font = '600 32px "IBM Plex Sans Thai", Inter, sans-serif';
-  ctx.fillText(`${STRINGS.app.name} • TCAS Prep`, 72, 105);
+  ctx.fillText(`${STRINGS.app.name} • ${STRINGS.results.shareCardTopTag}`, 72, 105);
 
   ctx.fillStyle = '#FFFFFF';
   ctx.font = '700 54px "IBM Plex Sans Thai", Inter, sans-serif';
@@ -46,13 +46,15 @@ export function downloadResultCardPng(
   ctx.font = '600 30px "IBM Plex Sans Thai", Inter, sans-serif';
   ctx.fillText(STRINGS.results.scaled100, 120, 445);
 
+  const scoreText = `${summary.scaled100}`;
   ctx.fillStyle = '#4338CA';
   ctx.font = '800 132px Inter, sans-serif';
-  ctx.fillText(`${summary.scaled100}`, 120, 595);
+  ctx.fillText(scoreText, 120, 595);
+  const scoreWidth = ctx.measureText(scoreText).width;
 
   ctx.fillStyle = '#64748B';
   ctx.font = '600 44px Inter, sans-serif';
-  ctx.fillText('/ 100', 460, 595);
+  ctx.fillText('/ 100', 120 + scoreWidth + 24, 595);
 
   ctx.fillStyle = '#0F172A';
   ctx.font = '500 30px "IBM Plex Sans Thai", Inter, sans-serif';
@@ -66,7 +68,7 @@ export function downloadResultCardPng(
     ctx.fillStyle = '#0F766E';
     ctx.font = '600 30px "IBM Plex Sans Thai", Inter, sans-serif';
     ctx.fillText(
-      `Est. T-Score: ${summary.estimatedTScore.tScore} (~P${summary.estimatedTScore.percentile}) • ${summary.estimatedTScore.benchmarkYear}`,
+      `${STRINGS.results.shareCardTScoreLabel}: ${summary.estimatedTScore.tScore} (${STRINGS.results.shareCardPercentilePrefix} ${summary.estimatedTScore.percentile}) • ${summary.estimatedTScore.benchmarkYear}`,
       120,
       745,
     );

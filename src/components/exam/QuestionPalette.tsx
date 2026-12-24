@@ -24,7 +24,7 @@ export function QuestionPalette({
     <div className="space-y-3">
       <div className="flex flex-wrap gap-3 text-xs text-ink-muted">
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded bg-brand" />
+          <span className="h-3 w-3 rounded bg-brand-solid" />
           {STRINGS.mock.paletteAnswered}
         </span>
         <span className="inline-flex items-center gap-1.5">
@@ -37,7 +37,7 @@ export function QuestionPalette({
         </span>
       </div>
 
-      <div className="grid grid-cols-5 gap-2 sm:grid-cols-6">
+      <div className="grid grid-cols-5 gap-2">
         {questions.map((q, idx) => {
           const answered = isQuestionAnswered(q, answers[q.id]);
           const flagged = flaggedSet.has(q.id);
@@ -50,10 +50,10 @@ export function QuestionPalette({
               aria-current={isCurrent ? 'step' : undefined}
               aria-label={`${STRINGS.common.items} ${idx + 1}${answered ? ` (${STRINGS.mock.paletteAnswered})` : ''}${flagged ? ` (${STRINGS.mock.paletteFlagged})` : ''}`}
               className={cn(
-                'relative flex min-h-[44px] items-center justify-center rounded-xl border text-sm font-semibold transition',
+                'relative flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border text-sm font-semibold transition',
                 isCurrent && 'ring-2 ring-brand ring-offset-2 ring-offset-surface',
                 answered
-                  ? 'border-brand bg-brand text-white'
+                  ? 'border-brand-solid bg-brand-solid text-white'
                   : 'border-border bg-surface-muted/70 text-ink hover:border-brand/60',
               )}
             >

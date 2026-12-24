@@ -20,6 +20,8 @@ const config: Config = {
         brand: {
           DEFAULT: 'rgb(var(--color-brand) / <alpha-value>)',
           hover: 'rgb(var(--color-brand-hover) / <alpha-value>)',
+          solid: 'rgb(var(--color-brand-solid) / <alpha-value>)',
+          'solid-hover': 'rgb(var(--color-brand-solid-hover) / <alpha-value>)',
           soft: 'rgb(var(--color-brand-soft) / <alpha-value>)',
         },
         exam: {

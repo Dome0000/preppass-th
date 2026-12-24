@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { computeRemainingSeconds, isFiveMinuteWarning, isTimeUp } from '@/engine/timer';
+import {
+  computeRemainingExactSeconds,
+  computeRemainingSeconds,
+  isFiveMinuteWarning,
+  isTimeUp,
+} from '@/engine/timer';
 
 describe('Timer Engine', () => {
   it('computes drift-corrected remaining seconds across refresh/sleep', () => {
@@ -8,6 +13,17 @@ describe('Timer Engine', () => {
     expect(computeRemainingSeconds(3600, lastSavedAt, lastSavedAt + 120_000)).toBe(3480);
     // Clamps at 0 when overdue
     expect(computeRemainingSeconds(100, lastSavedAt, lastSavedAt + 500_000)).toBe(0);
+  });
+
+  it('does not freeze timer on repeated sub-second saves', () => {
+    let rem = 100;
+    let t = 1_000_000;
+    // Simulate 10 interactions spaced 400ms apart (4 seconds total elapsed)
+    for (let i = 0; i < 10; i += 1) {
+      rem = computeRemainingExactSeconds(rem, t, t + 400);
+      t += 400;
+    }
+    expect(rem).toBeCloseTo(96, 5);
   });
 
   it('triggers 5-minute warning accurately', () => {

@@ -7,7 +7,7 @@
   "totalItems": 100,
   "totalTimeMin": 180,
   "maxScore": 100,
-  "coverageReady": false,
+  "coverageReady": true,
   "source": "https://www.mytcas.com/blueprint/tpat5-50/",
   "lastVerified": "2026-12-23",
   "notes": [

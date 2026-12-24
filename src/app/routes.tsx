@@ -1,9 +1,9 @@
 import * as React from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { LoadingState } from '@/components/ui';
+import DashboardPage from '@/features/dashboard/DashboardPage';
 import { AppShell } from './AppShell';
 
-const DashboardPage = React.lazy(() => import('@/features/dashboard/DashboardPage'));
 const OnboardingPage = React.lazy(() => import('@/features/onboarding/OnboardingPage'));
 const LearnPage = React.lazy(() => import('@/features/learn/LearnPage'));
 const LessonReaderPage = React.lazy(() => import('@/features/learn/LessonReaderPage'));

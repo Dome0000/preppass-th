@@ -50,7 +50,7 @@ export default function OnboardingPage(): React.ReactElement {
   return (
     <div className="mx-auto max-w-2xl px-4 py-8 sm:py-12">
       <div className="mb-6 text-center">
-        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-brand text-white shadow-md">
+        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-solid text-white shadow-md">
           <GraduationCap className="h-6 w-6" />
         </div>
         <h1 className="text-2xl font-bold text-ink sm:text-3xl">{STRINGS.onboarding.title}</h1>
@@ -86,7 +86,7 @@ export default function OnboardingPage(): React.ReactElement {
                     className={cn(
                       'flex h-6 w-6 shrink-0 items-center justify-center rounded-full border',
                       selected
-                        ? 'border-brand bg-brand text-white'
+                        ? 'border-brand-solid bg-brand-solid text-white'
                         : cn('border-border bg-surface', accent.text),
                     )}
                   >
@@ -101,7 +101,7 @@ export default function OnboardingPage(): React.ReactElement {
         {/* Step 2: Exam Date */}
         <Card>
           <h2 className="mb-3 flex items-center gap-2 text-base font-bold text-ink">
-            <Calendar className="h-4 w-4 text-brand" />
+            <Calendar className="h-4 w-4 shrink-0 text-brand" />
             {STRINGS.onboarding.stepDate}
           </h2>
           <input
@@ -116,7 +116,7 @@ export default function OnboardingPage(): React.ReactElement {
         {/* Step 3: Daily Goal & Score Targets */}
         <Card>
           <h2 className="mb-3 flex items-center gap-2 text-base font-bold text-ink">
-            <Target className="h-4 w-4 text-brand" />
+            <Target className="h-4 w-4 shrink-0 text-brand" />
             {STRINGS.onboarding.stepGoal}
           </h2>
 
@@ -132,7 +132,7 @@ export default function OnboardingPage(): React.ReactElement {
               step={5}
               value={dailyGoal}
               onChange={(e) => setDailyGoal(Number(e.target.value))}
-              className="mt-2 w-full accent-brand"
+              className="mt-1 min-h-[44px] w-full cursor-pointer accent-brand"
             />
           </label>
 
@@ -142,10 +142,11 @@ export default function OnboardingPage(): React.ReactElement {
                 .filter((bp) => selectedExams.includes(bp.exam))
                 .map((bp) => (
                   <label key={bp.exam} className="block text-xs font-medium text-ink-muted">
-                    {STRINGS.onboarding.targetScoreLabel} {bp.code} (เต็ม {bp.maxScore})
+                    {STRINGS.onboarding.targetScoreLabel} {bp.code} (
+                    {STRINGS.onboarding.targetScoreMaxPrefix} {bp.maxScore})
                     <input
                       type="number"
-                      min={10}
+                      min={0}
                       max={bp.maxScore}
                       value={targetScores[bp.exam] ?? Math.round(bp.maxScore * 0.7)}
                       onChange={(e) =>

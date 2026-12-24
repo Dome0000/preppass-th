@@ -221,7 +221,7 @@ async function main(): Promise<void> {
             const count = mockSet.questions
               .filter((q) => q.part === part.id && q.section === sec.id)
               .reduce((acc, q) => acc + countQuestionItems(q), 0);
-            if (count < sec.itemCount) {
+            if (count !== sec.itemCount) {
               errors.push(
                 `[Coverage:${bp.exam}/${mockId}] Section "${sec.id}" has ${count}/${sec.itemCount} items`,
               );

@@ -349,16 +349,132 @@ export interface LessonProgressRecord {
   checkQuizTotal?: number;
 }
 
+export const QuestionAnswerSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('single'), choiceId: z.string() }),
+  z.object({ kind: z.literal('multi'), choiceIds: z.array(z.string()) }),
+  z.object({ kind: z.literal('passage'), subAnswers: z.record(z.string(), z.string()) }),
+  z.object({ kind: z.literal('linkage'), links: z.record(z.string(), z.array(LinkageLinkSchema)) }),
+]);
+
+export const ScoreSummarySchema = z.object({
+  rawEarned: z.number(),
+  rawPossible: z.number(),
+  scaled100: z.number(),
+  officialScore: z.number(),
+  officialMaxScore: z.number(),
+  weightedQuotaScore: z
+    .object({ labelTh: z.string(), score: z.number(), maxScore: z.number() })
+    .optional(),
+  estimatedTScore: z
+    .object({ tScore: z.number(), percentile: z.number(), benchmarkYear: z.string() })
+    .optional(),
+  totalElapsedSec: z.number(),
+  avgSecondsPerItem: z.number(),
+  answeredCount: z.number(),
+  totalQuestions: z.number(),
+  sectionBreakdown: z.array(
+    z.object({
+      sectionId: z.string(),
+      sectionTitleTh: z.string(),
+      earned: z.number(),
+      possible: z.number(),
+      scaled100: z.number(),
+      correctCount: z.number(),
+      totalCount: z.number(),
+      avgSecondsPerItem: z.number(),
+    }),
+  ),
+  topicBreakdown: z.array(
+    z.object({
+      topic: z.string(),
+      subtopic: z.string(),
+      earned: z.number(),
+      possible: z.number(),
+      accuracyPct: z.number(),
+      count: z.number(),
+    }),
+  ),
+  itemScores: z.record(
+    z.string(),
+    z.object({ earned: z.number(), possible: z.number(), isFullCredit: z.boolean() }),
+  ),
+});
+
+export const ExamSessionRecordSchema = z.object({
+  id: z.string().min(1),
+  exam: z.string().min(1),
+  titleTh: z.string(),
+  mode: z.enum(['practice', 'mock', 'combined-mock', 'custom-mock', 'review']),
+  partId: z.string().optional(),
+  mockSetId: z.string().optional(),
+  status: z.enum(['in_progress', 'completed']),
+  questionIds: z.array(z.string()),
+  currentIndex: z.number().int().min(0),
+  answers: z.record(z.string(), QuestionAnswerSchema),
+  flaggedIds: z.array(z.string()),
+  timeLimitSec: z.number().nullable(),
+  remainingSec: z.number().nullable(),
+  startedAt: z.number(),
+  lastSavedAt: z.number(),
+  completedAt: z.number().optional(),
+  perItemMs: z.record(z.string(), z.number()),
+  scoreSummary: ScoreSummarySchema.optional(),
+});
+
+export const ItemHistoryRecordSchema = z.object({
+  id: z.number().optional(),
+  questionId: z.string().min(1),
+  exam: z.string().min(1),
+  part: z.string(),
+  section: z.string(),
+  topic: z.string(),
+  subtopic: z.string(),
+  answeredAt: z.number(),
+  earned: z.number(),
+  possible: z.number(),
+  isCorrect: z.boolean(),
+  elapsedMs: z.number(),
+});
+
+export const SrsCardRecordSchema = z.object({
+  questionId: z.string().min(1),
+  exam: z.string().min(1),
+  topic: z.string(),
+  subtopic: z.string(),
+  box: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]),
+  nextReviewAt: z.number(),
+  lastReviewedAt: z.number(),
+  wrongCount: z.number().int().min(0),
+  correctStreak: z.number().int().min(0),
+});
+
+export const BookmarkRecordSchema = z.object({
+  key: z.string().min(1),
+  kind: z.enum(['question', 'lesson']),
+  targetId: z.string().min(1),
+  exam: z.string().min(1),
+  titleTh: z.string(),
+  createdAt: z.number(),
+});
+
+export const LessonProgressRecordSchema = z.object({
+  lessonId: z.string().min(1),
+  exam: z.string().min(1),
+  completedAt: z.number(),
+  checkQuizScore: z.number().optional(),
+  checkQuizTotal: z.number().optional(),
+});
+
 export const BackupPayloadSchema = z.object({
   app: z.literal('preppass-th'),
   schemaVersion: z.number().int().positive(),
   exportedAt: z.string(),
   profile: UserProfileSchema.optional(),
   settings: UserSettingsSchema.optional(),
-  sessions: z.array(z.any()),
-  itemHistory: z.array(z.any()),
-  srsCards: z.array(z.any()),
-  bookmarks: z.array(z.any()),
-  lessonProgress: z.array(z.any()),
+  sessions: z.array(ExamSessionRecordSchema),
+  itemHistory: z.array(ItemHistoryRecordSchema),
+  srsCards: z.array(SrsCardRecordSchema),
+  bookmarks: z.array(BookmarkRecordSchema),
+  lessonProgress: z.array(LessonProgressRecordSchema),
 });
 export type BackupPayload = z.infer<typeof BackupPayloadSchema>;

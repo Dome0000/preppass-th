@@ -18,13 +18,12 @@ import {
   CardHeader,
   CardTitle,
   DisclaimerBanner,
-  LoadingState,
   ProgressBar,
 } from '@/components/ui';
-import { getAllBlueprints } from '@/data/registry';
+import { getAllBlueprints, getSubtopicTitleTh } from '@/data/registry';
 import { isSrsCardDue } from '@/engine/srs';
 import { generateStudyPlan } from '@/engine/studyPlan';
-import { db } from '@/lib/db';
+import { computeRemainingSeconds } from '@/engine/timer';
 import type {
   ExamSessionRecord,
   ItemHistoryRecord,
@@ -43,10 +42,10 @@ import {
 } from '@/lib/utils';
 
 export default function DashboardPage(): React.ReactElement {
+  const hydrated = useAppStore((s) => s.hydrated);
   const profile = useAppStore((s) => s.profile);
   const blueprints = React.useMemo(() => getAllBlueprints(), []);
 
-  const [loading, setLoading] = React.useState(true);
   const [sessions, setSessions] = React.useState<ExamSessionRecord[]>([]);
   const [history, setHistory] = React.useState<ItemHistoryRecord[]>([]);
   const [srsCards, setSrsCards] = React.useState<SrsCardRecord[]>([]);
@@ -54,25 +53,29 @@ export default function DashboardPage(): React.ReactElement {
 
   React.useEffect(() => {
     let active = true;
-    void Promise.all([
-      db.sessions.toArray(),
-      db.itemHistory.toArray(),
-      db.srsCards.toArray(),
-      db.lessonProgress.toArray(),
-    ]).then(([sess, hist, srs, lessons]) => {
-      if (!active) return;
-      setSessions(sess);
-      setHistory(hist);
-      setSrsCards(srs);
-      setLessonProgress(lessons);
-      setLoading(false);
-    });
+    void import('@/lib/db')
+      .then(({ db }) =>
+        Promise.all([
+          db.sessions.toArray(),
+          db.itemHistory.toArray(),
+          db.srsCards.toArray(),
+          db.lessonProgress.toArray(),
+        ]),
+      )
+      .then(([sess, hist, srs, lessons]) => {
+        if (!active) return;
+        setSessions(sess);
+        setHistory(hist);
+        setSrsCards(srs);
+        setLessonProgress(lessons);
+      })
+      .catch(() => {
+        // Leave the default empty dashboard if IndexedDB is unavailable.
+      });
     return () => {
       active = false;
     };
   }, []);
-
-  if (loading) return <LoadingState />;
 
   const daysLeft = daysUntil(profile.examDate);
   const todayPrefix = getTodayIsoDate();
@@ -88,32 +91,41 @@ export default function DashboardPage(): React.ReactElement {
     .filter((s) => s.status === 'in_progress')
     .sort((a, b) => b.lastSavedAt - a.lastSavedAt)[0];
 
-  // Weakest subtopics
-  const subtopicAgg = new Map<
-    string,
-    { exam: string; subtopic: string; earned: number; possible: number; count: number }
-  >();
-  for (const h of history) {
-    const key = `${h.exam}::${h.subtopic}`;
-    const entry = subtopicAgg.get(key) ?? {
-      exam: h.exam,
-      subtopic: h.subtopic,
-      earned: 0,
-      possible: 0,
-      count: 0,
-    };
-    entry.earned += h.earned;
-    entry.possible += h.possible;
-    entry.count += 1;
-    subtopicAgg.set(key, entry);
-  }
-  const weakTopics = Array.from(subtopicAgg.values())
-    .filter((x) => x.possible > 0)
-    .map((x) => ({ ...x, pct: Math.round((x.earned / x.possible) * 100) }))
-    .sort((a, b) => a.pct - b.pct)
-    .slice(0, 4);
+  const weakTopics = React.useMemo(() => {
+    const subtopicAgg = new Map<
+      string,
+      { exam: string; subtopic: string; earned: number; possible: number; count: number }
+    >();
+    for (const h of history) {
+      const key = `${h.exam}::${h.subtopic}`;
+      const entry = subtopicAgg.get(key) ?? {
+        exam: h.exam,
+        subtopic: h.subtopic,
+        earned: 0,
+        possible: 0,
+        count: 0,
+      };
+      entry.earned += h.earned;
+      entry.possible += h.possible;
+      entry.count += 1;
+      subtopicAgg.set(key, entry);
+    }
+    return Array.from(subtopicAgg.values())
+      .filter((x) => x.possible > 0)
+      .map((x) => ({
+        ...x,
+        pct: Math.round((x.earned / x.possible) * 100),
+        subtopicTitleTh: getSubtopicTitleTh(x.exam, x.subtopic) ?? x.subtopic,
+        examCode: blueprints.find((b) => b.exam === x.exam)?.code ?? x.exam.toUpperCase(),
+      }))
+      .sort((a, b) => a.pct - b.pct)
+      .slice(0, 4);
+  }, [history, blueprints]);
 
-  const studyPlan = generateStudyPlan(profile, history, blueprints);
+  const studyPlan = React.useMemo(
+    () => generateStudyPlan(profile, history, blueprints),
+    [profile, history, blueprints],
+  );
 
   const ringRadius = 24;
   const ringCircumference = 2 * Math.PI * ringRadius;
@@ -121,27 +133,12 @@ export default function DashboardPage(): React.ReactElement {
 
   return (
     <div className="space-y-6">
-      {/* Onboarding CTA Banner if not configured yet */}
-      {!profile.onboardingDone ? (
-        <Card className="border-brand/30 bg-brand-soft/45">
-          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-            <div>
-              <p className="text-sm font-bold text-brand">{STRINGS.onboarding.title}</p>
-              <p className="mt-0.5 text-xs text-ink-muted">{STRINGS.onboarding.subtitle}</p>
-            </div>
-            <Button asChild size="sm">
-              <Link to="/onboarding">{STRINGS.common.start}</Link>
-            </Button>
-          </div>
-        </Card>
-      ) : null}
-
       {/* Hero Greeting + Primary Actions */}
       <section className="rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <Badge variant="brand" className="mb-2">
-              {STRINGS.app.name} • TCAS70
+              {STRINGS.app.name} • {STRINGS.app.cycleBadge}
             </Badge>
             <h1 className="text-2xl font-bold text-ink sm:text-3xl">
               {STRINGS.dashboard.greeting}
@@ -175,7 +172,7 @@ export default function DashboardPage(): React.ReactElement {
           <p className="mt-2 text-2xl font-bold text-ink">
             {daysLeft === null ? '—' : daysLeft > 0 ? `${daysLeft} ${STRINGS.common.days}` : '0'}
           </p>
-          <p className="mt-0.5 text-[11px] text-ink-muted">
+          <p className="mt-0.5 text-xs text-ink-muted">
             {profile.examDate
               ? formatThaiDate(profile.examDate)
               : STRINGS.dashboard.countdownNotSet}
@@ -193,21 +190,29 @@ export default function DashboardPage(): React.ReactElement {
               {STRINGS.dashboard.streakUnit}
             </span>
           </p>
-          <p className="mt-0.5 text-[11px] text-ink-muted">
-            สูงสุด {profile.longestStreak} {STRINGS.common.days}
+          <p className="mt-0.5 text-xs text-ink-muted">
+            {STRINGS.dashboard.highestPrefix} {profile.longestStreak} {STRINGS.common.days}
           </p>
         </Card>
 
-        <Card className="flex items-center justify-between gap-2 p-4">
-          <div>
-            <p className="text-xs font-medium text-ink-muted">{STRINGS.dashboard.dailyGoalTitle}</p>
+        <Card className="flex items-center justify-between gap-1.5 p-4">
+          <div className="min-w-0">
+            <p className="whitespace-nowrap text-xs font-medium text-ink-muted">
+              {STRINGS.dashboard.dailyGoalTitle}
+            </p>
             <p className="mt-2 text-2xl font-bold text-ink">
               {todayCount}
               <span className="text-sm font-normal text-ink-muted">/{profile.dailyGoal}</span>
             </p>
-            <p className="text-[11px] text-ink-muted">{dailyPct}%</p>
+            <p className="text-xs text-ink-muted">{dailyPct}%</p>
           </div>
-          <svg width="60" height="60" viewBox="0 0 60 60" aria-hidden="true" className="shrink-0">
+          <svg
+            width="48"
+            height="48"
+            viewBox="0 0 60 60"
+            aria-hidden="true"
+            className="shrink-0 sm:h-[60px] sm:w-[60px]"
+          >
             <circle
               cx="30"
               cy="30"
@@ -234,7 +239,7 @@ export default function DashboardPage(): React.ReactElement {
         <Card className="flex flex-col justify-between p-4">
           <div>
             <div className="flex items-center gap-2 text-xs font-medium text-ink-muted">
-              <RotateCcw className="h-4 w-4 text-rose-500" />
+              <RotateCcw className="h-4 w-4 shrink-0 text-rose-500" />
               <span>{STRINGS.dashboard.srsDueTitle}</span>
             </div>
             <p className="mt-2 text-2xl font-bold text-ink">
@@ -244,13 +249,28 @@ export default function DashboardPage(): React.ReactElement {
           </div>
           <Link
             to="/review"
-            className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline"
+            className="inline-flex min-h-[44px] items-center gap-1 text-xs font-semibold text-brand hover:underline"
           >
             {dueSrsCount > 0 ? STRINGS.dashboard.srsGoCta : STRINGS.common.viewAll}
             <ArrowRight className="h-3 w-3" />
           </Link>
         </Card>
       </section>
+
+      {/* Onboarding CTA Banner if not configured yet (placed below Hero/KPIs to prevent CLS) */}
+      {hydrated && !profile.onboardingDone ? (
+        <Card className="border-brand/30 bg-brand-soft/45">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+            <div>
+              <p className="text-sm font-bold text-brand">{STRINGS.onboarding.title}</p>
+              <p className="mt-0.5 text-xs text-ink-muted">{STRINGS.onboarding.subtitle}</p>
+            </div>
+            <Button asChild size="sm">
+              <Link to="/onboarding">{STRINGS.common.start}</Link>
+            </Button>
+          </div>
+        </Card>
+      ) : null}
 
       {/* Continue where you left off */}
       {latestInProgress ? (
@@ -260,10 +280,15 @@ export default function DashboardPage(): React.ReactElement {
               <Badge variant="brand">{STRINGS.dashboard.continueTitle}</Badge>
               <h2 className="mt-1.5 text-base font-bold text-ink">{latestInProgress.titleTh}</h2>
               <p className="text-xs text-ink-muted">
-                ตอบไปแล้ว {Object.keys(latestInProgress.answers).length}/
+                {STRINGS.dashboard.answeredPrefix} {Object.keys(latestInProgress.answers).length}/
                 {latestInProgress.questionIds.length} {STRINGS.common.items}
                 {latestInProgress.remainingSec !== null
-                  ? ` • เหลือเวลา ${formatDurationClock(latestInProgress.remainingSec)}`
+                  ? ` • ${STRINGS.dashboard.timeLeftPrefix} ${formatDurationClock(
+                      computeRemainingSeconds(
+                        latestInProgress.remainingSec,
+                        latestInProgress.lastSavedAt,
+                      ),
+                    )}`
                   : ''}
               </p>
             </div>
@@ -280,8 +305,11 @@ export default function DashboardPage(): React.ReactElement {
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold text-ink">{STRINGS.dashboard.progressByExam}</h2>
-          <Link to="/settings" className="text-xs font-semibold text-brand hover:underline">
-            ปรับวิชาเป้าหมาย
+          <Link
+            to="/settings"
+            className="inline-flex min-h-[44px] items-center text-xs font-semibold text-brand hover:underline"
+          >
+            {STRINGS.dashboard.editTargets}
           </Link>
         </div>
 
@@ -294,7 +322,13 @@ export default function DashboardPage(): React.ReactElement {
             const accuracyPct = possible > 0 ? Math.round((earned / possible) * 100) : 0;
             const lessonsDone = lessonProgress.filter((l) => l.exam === bp.exam).length;
             const latestMock = sessions
-              .filter((s) => s.exam === bp.exam && s.status === 'completed' && s.scoreSummary)
+              .filter(
+                (s) =>
+                  s.exam === bp.exam &&
+                  s.mode !== 'combined-mock' &&
+                  s.status === 'completed' &&
+                  s.scoreSummary,
+              )
               .sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0))[0];
             const target = profile.targetScores[bp.exam] ?? Math.round(bp.maxScore * 0.7);
 
@@ -309,7 +343,7 @@ export default function DashboardPage(): React.ReactElement {
                       <div className="flex items-center gap-2">
                         <Badge examAccent={bp.accentToken}>{bp.code}</Badge>
                         {profile.targetExams.includes(bp.exam) ? (
-                          <Badge variant="brand">วิชาเป้าหมาย</Badge>
+                          <Badge variant="brand">{STRINGS.dashboard.targetExamBadge}</Badge>
                         ) : null}
                       </div>
                       <CardTitle className="mt-2">{bp.titleTh}</CardTitle>
@@ -324,19 +358,25 @@ export default function DashboardPage(): React.ReactElement {
                     <div className="flex justify-between text-ink-muted">
                       <span>{STRINGS.dashboard.avgAccuracy}</span>
                       <span className="font-semibold text-ink">
-                        {possible > 0 ? `${accuracyPct}% (${examHist.length} ข้อ)` : 'ยังไม่เริ่ม'}
+                        {possible > 0
+                          ? `${accuracyPct}% (${examHist.length} ${STRINGS.common.items})`
+                          : STRINGS.dashboard.notStarted}
                       </span>
                     </div>
-                    <ProgressBar value={accuracyPct} barClassName={accent.bar} label={bp.code} />
+                    <ProgressBar
+                      value={accuracyPct}
+                      barClassName={accent.bar}
+                      label={`${bp.code} ${STRINGS.dashboard.avgAccuracy}`}
+                    />
 
-                    <div className="flex justify-between pt-1 text-[11px] text-ink-muted">
+                    <div className="flex justify-between pt-1 text-xs text-ink-muted">
                       <span>
                         {STRINGS.dashboard.lessonsDone}: {lessonsDone}
                       </span>
                       <span>
                         {latestMock?.scoreSummary
-                          ? `Mock ล่าสุด: ${latestMock.scoreSummary.officialScore}/${latestMock.scoreSummary.officialMaxScore}`
-                          : `เป้า: ${target}/${bp.maxScore}`}
+                          ? `${STRINGS.dashboard.latestMockPrefix}: ${latestMock.scoreSummary.officialScore}/${latestMock.scoreSummary.officialMaxScore}`
+                          : `${STRINGS.dashboard.targetPrefix}: ${target}/${bp.maxScore}`}
                       </span>
                     </div>
                   </div>
@@ -382,10 +422,10 @@ export default function DashboardPage(): React.ReactElement {
                 >
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-ink">
-                      {w.exam.toUpperCase()} • {w.subtopic}
+                      {w.examCode} • {w.subtopicTitleTh}
                     </p>
                     <p className="text-xs text-ink-muted">
-                      ความแม่นยำ {w.pct}% ({w.count} {STRINGS.common.items})
+                      {STRINGS.dashboard.accuracyLabel} {w.pct}% ({w.count} {STRINGS.common.items})
                     </p>
                   </div>
                   <Button

@@ -2,28 +2,20 @@ import * as React from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as Tabs from '@radix-ui/react-tabs';
 import { Clock, Layers, Play, RotateCcw, Shuffle, Sparkles } from 'lucide-react';
-import {
-  Badge,
-  Button,
-  Card,
-  CardHeader,
-  CardTitle,
-  EmptyState,
-  LoadingState,
-} from '@/components/ui';
+import { Badge, Button, Card, CardHeader, CardTitle } from '@/components/ui';
+import { MOCK_CATALOG } from '@/data/mockCatalog';
 import {
   getAllBlueprints,
   getBlueprint,
-  loadAllExamContents,
   loadExamContent,
   loadMultipleExamContents,
-  type ExamContentPack,
 } from '@/data/registry';
 import {
   createCombinedTgatSession,
   createMockSession,
   sampleCustomQuestions,
 } from '@/engine/session';
+import { computeRemainingSeconds } from '@/engine/timer';
 import { db } from '@/lib/db';
 import type { ExamId, ExamSessionRecord } from '@/lib/schema';
 import { STRINGS } from '@/lib/strings';
@@ -35,9 +27,7 @@ export default function MockHubPage(): React.ReactElement {
   const pushToast = useAppStore((s) => s.pushToast);
   const blueprints = React.useMemo(() => getAllBlueprints(), []);
 
-  const [packs, setPacks] = React.useState<ExamContentPack[]>([]);
   const [inProgress, setInProgress] = React.useState<ExamSessionRecord[]>([]);
-  const [loading, setLoading] = React.useState(true);
 
   // Custom mock builder state
   const [customExam, setCustomExam] = React.useState<ExamId>('tgat1');
@@ -46,15 +36,14 @@ export default function MockHubPage(): React.ReactElement {
 
   React.useEffect(() => {
     let active = true;
-    void Promise.all([
-      loadAllExamContents(),
-      db.sessions.where('status').equals('in_progress').toArray(),
-    ]).then(([loadedPacks, activeSessions]) => {
-      if (!active) return;
-      setPacks(loadedPacks);
-      setInProgress(activeSessions.sort((a, b) => b.lastSavedAt - a.lastSavedAt));
-      setLoading(false);
-    });
+    void db.sessions
+      .where('status')
+      .equals('in_progress')
+      .toArray()
+      .then((activeSessions) => {
+        if (!active) return;
+        setInProgress(activeSessions.sort((a, b) => b.lastSavedAt - a.lastSavedAt));
+      });
     return () => {
       active = false;
     };
@@ -70,7 +59,7 @@ export default function MockHubPage(): React.ReactElement {
     }
     const session = createMockSession({
       blueprint: bp,
-      titleTh: `${bp.code}: ${mockSet.titleTh}`,
+      titleTh: mockSet.titleTh,
       questions: mockSet.questions,
       mockSetId: mockSet.id,
       mode: 'mock',
@@ -136,8 +125,6 @@ export default function MockHubPage(): React.ReactElement {
     navigate(`/mock/run/${session.id}`);
   };
 
-  if (loading) return <LoadingState />;
-
   const anyNotCoverageReady = blueprints.some((b) => !b.coverageReady);
 
   return (
@@ -167,7 +154,9 @@ export default function MockHubPage(): React.ReactElement {
                       {Object.keys(sess.answers).length}/{sess.questionIds.length}{' '}
                       {STRINGS.common.items}
                       {sess.remainingSec !== null
-                        ? ` • ${formatDurationClock(sess.remainingSec)}`
+                        ? ` • ${formatDurationClock(
+                            computeRemainingSeconds(sess.remainingSec, sess.lastSavedAt),
+                          )}`
                         : ''}
                     </p>
                   </div>
@@ -183,22 +172,25 @@ export default function MockHubPage(): React.ReactElement {
       ) : null}
 
       <Tabs.Root defaultValue="curated" className="space-y-4">
-        <Tabs.List className="flex flex-wrap gap-2 rounded-2xl border border-border bg-surface p-1.5">
+        <Tabs.List
+          aria-label={STRINGS.mock.title}
+          className="flex flex-wrap gap-2 rounded-2xl border border-border bg-surface p-1.5"
+        >
           <Tabs.Trigger
             value="curated"
-            className="min-h-[40px] flex-1 rounded-xl px-3 py-2 text-xs font-semibold text-ink-muted transition data-[state=active]:bg-brand data-[state=active]:text-white sm:text-sm"
+            className="min-h-[44px] flex-1 rounded-xl px-3 py-2 text-xs font-semibold text-ink-muted transition data-[state=active]:bg-brand-solid data-[state=active]:text-white sm:text-sm"
           >
             {STRINGS.mock.curatedTab}
           </Tabs.Trigger>
           <Tabs.Trigger
             value="combined"
-            className="min-h-[40px] flex-1 rounded-xl px-3 py-2 text-xs font-semibold text-ink-muted transition data-[state=active]:bg-brand data-[state=active]:text-white sm:text-sm"
+            className="min-h-[44px] flex-1 rounded-xl px-3 py-2 text-xs font-semibold text-ink-muted transition data-[state=active]:bg-brand-solid data-[state=active]:text-white sm:text-sm"
           >
             {STRINGS.mock.combinedTab}
           </Tabs.Trigger>
           <Tabs.Trigger
             value="custom"
-            className="min-h-[40px] flex-1 rounded-xl px-3 py-2 text-xs font-semibold text-ink-muted transition data-[state=active]:bg-brand data-[state=active]:text-white sm:text-sm"
+            className="min-h-[44px] flex-1 rounded-xl px-3 py-2 text-xs font-semibold text-ink-muted transition data-[state=active]:bg-brand-solid data-[state=active]:text-white sm:text-sm"
           >
             {STRINGS.mock.customTab}
           </Tabs.Trigger>
@@ -207,8 +199,7 @@ export default function MockHubPage(): React.ReactElement {
         <Tabs.Content value="curated" className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2">
             {blueprints.map((bp) => {
-              const pack = packs.find((p) => p.exam === bp.exam);
-              const mockList = pack ? Object.values(pack.mocks) : [];
+              const mockList = MOCK_CATALOG.filter((m) => m.exam === bp.exam);
               const accent = getExamAccentClasses(bp.accentToken);
 
               return (
@@ -218,8 +209,9 @@ export default function MockHubPage(): React.ReactElement {
                       <Badge examAccent={bp.accentToken}>{bp.code}</Badge>
                       <CardTitle className="mt-2">{bp.titleTh}</CardTitle>
                       <p className="mt-0.5 text-xs text-ink-muted">
-                        Blueprint: {bp.totalItems} {STRINGS.common.items} • {bp.totalTimeMin}{' '}
-                        {STRINGS.common.minutes} • {bp.maxScore} {STRINGS.common.points}
+                        {STRINGS.mock.blueprintLabel}: {bp.totalItems} {STRINGS.common.items} •{' '}
+                        {bp.totalTimeMin} {STRINGS.common.minutes} • {bp.maxScore}{' '}
+                        {STRINGS.common.points}
                       </p>
                     </div>
                   </CardHeader>
@@ -228,26 +220,28 @@ export default function MockHubPage(): React.ReactElement {
                     <p className="text-xs text-ink-muted">{STRINGS.practice.noItemsFound}</p>
                   ) : (
                     <div className="space-y-2.5">
-                      {mockList.map((m) => (
-                        <div
-                          key={m.id}
-                          className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-surface-muted/40 p-3 sm:flex-row sm:items-center"
-                        >
-                          <div className="min-w-0">
-                            <p className="text-sm font-semibold text-ink">{m.titleTh}</p>
-                            <p className="text-xs text-ink-muted">
-                              {m.questions.length} {STRINGS.common.items} • {m.descriptionTh}
-                            </p>
-                          </div>
-                          <Button
-                            size="sm"
-                            onClick={() => void handleStartCuratedMock(bp.exam, m.id)}
+                      {mockList.map((m) => {
+                        return (
+                          <div
+                            key={m.id}
+                            className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-surface-muted/40 p-3 sm:flex-row sm:items-center"
                           >
-                            <Play className="h-4 w-4" />
-                            {STRINGS.mock.startMockCta}
-                          </Button>
-                        </div>
-                      ))}
+                            <div className="min-w-0">
+                              <p className="text-sm font-semibold text-ink">{m.titleTh}</p>
+                              <p className="text-xs text-ink-muted">
+                                {bp.totalItems} {STRINGS.common.items} • {m.descriptionTh}
+                              </p>
+                            </div>
+                            <Button
+                              size="sm"
+                              onClick={() => void handleStartCuratedMock(bp.exam, m.id)}
+                            >
+                              <Play className="h-4 w-4" />
+                              {STRINGS.mock.startMockCta}
+                            </Button>
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </Card>
@@ -355,10 +349,6 @@ export default function MockHubPage(): React.ReactElement {
           </Card>
         </Tabs.Content>
       </Tabs.Root>
-
-      {packs.every((p) => Object.keys(p.mocks).length === 0 && p.practice.length === 0) ? (
-        <EmptyState title={STRINGS.common.emptyTitle} description={STRINGS.mock.seedNotice} />
-      ) : null}
     </div>
   );
 }

@@ -11,12 +11,14 @@ export function PassageGroupView({
   answer,
   showFeedback,
   disabled,
+  groupLabel,
   onChange,
 }: {
   question: PassageGroupQuestion;
   answer?: QuestionAnswer;
   showFeedback?: boolean;
   disabled?: boolean;
+  groupLabel?: string;
   onChange: (answer: QuestionAnswer) => void;
 }): React.ReactElement {
   const [mobileOpen, setMobileOpen] = React.useState(true);
@@ -36,15 +38,17 @@ export function PassageGroupView({
     <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
       {/* Left pane (sticky on desktop, collapsible on mobile) */}
       <div className="rounded-2xl border border-border bg-surface-muted/50 p-4 lg:sticky lg:top-20 lg:max-h-[72vh] lg:overflow-y-auto">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 font-semibold text-ink">
-            <FileText className="h-4 w-4 text-brand" aria-hidden="true" />
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2 font-semibold text-ink">
+            <FileText className="h-4 w-4 shrink-0 text-brand" aria-hidden="true" />
             <span>{question.stimulus.title ?? STRINGS.common.questionTypes['passage-group']}</span>
           </div>
           <button
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
-            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-brand hover:bg-brand-soft lg:hidden"
+            aria-expanded={mobileOpen}
+            aria-controls={`passage-body-${question.id}`}
+            className="inline-flex min-h-[44px] shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-medium text-brand hover:bg-brand-soft lg:hidden"
           >
             {mobileOpen ? STRINGS.practice.passageToggleHide : STRINGS.practice.passageToggleShow}
             {mobileOpen ? (
@@ -55,7 +59,10 @@ export function PassageGroupView({
           </button>
         </div>
 
-        <div className={mobileOpen ? 'mt-3 block' : 'mt-3 hidden lg:block'}>
+        <div
+          id={`passage-body-${question.id}`}
+          className={mobileOpen ? 'mt-3 block' : 'mt-3 hidden lg:block'}
+        >
           <div className="reading-prose text-ink">
             <RichText text={question.stimulus.body} />
           </div>
@@ -71,7 +78,7 @@ export function PassageGroupView({
       {/* Right pane: sub-questions */}
       <div className="space-y-6">
         {question.subQuestions.map((sub, idx) => (
-          <div key={sub.id} className="rounded-2xl border border-border bg-surface p-4">
+          <div key={sub.id} className="min-w-0 rounded-2xl border border-border bg-surface p-4">
             <p className="mb-3 text-sm font-semibold text-ink sm:text-base">
               <span className="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-md bg-brand-soft text-xs font-bold text-brand">
                 {idx + 1}
@@ -84,12 +91,30 @@ export function PassageGroupView({
               correctId={sub.answer}
               showFeedback={showFeedback}
               disabled={disabled}
+              groupLabel={`${groupLabel ?? STRINGS.a11y.choicesGroup} (${idx + 1})`}
               onSelect={(cid) => handleSubSelect(sub.id, cid)}
             />
             {showFeedback ? (
               <div className="mt-3 rounded-xl bg-surface-muted/70 p-3 text-xs text-ink">
                 <p className="font-semibold text-brand">{STRINGS.practice.explanationTitle}</p>
-                <p className="mt-1 leading-relaxed">{sub.explanation.summary}</p>
+                <p className="mt-1 leading-relaxed">
+                  <RichText text={sub.explanation.summary} />
+                </p>
+                {Object.keys(sub.explanation.distractors).length > 0 ? (
+                  <div className="mt-2 border-t border-border pt-2">
+                    <p className="mb-1 text-xs font-semibold text-ink-muted">
+                      {STRINGS.practice.distractorAnalysisTitle}
+                    </p>
+                    <ul className="space-y-1 leading-relaxed">
+                      {Object.entries(sub.explanation.distractors).map(([key, val]) => (
+                        <li key={key}>
+                          <span className="font-bold text-brand">{key}:</span>{' '}
+                          <RichText text={val} />
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
               </div>
             ) : null}
           </div>

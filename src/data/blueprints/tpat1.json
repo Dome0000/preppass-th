@@ -14,7 +14,7 @@
   "linkageScoring": {
     "wrongCodePenaltyRatio": 0.25
   },
-  "coverageReady": false,
+  "coverageReady": true,
   "source": "https://www9.si.mahidol.ac.th/ (กสพท)",
   "lastVerified": "2026-12-23",
   "notes": [

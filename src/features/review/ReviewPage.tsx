@@ -12,19 +12,45 @@ import {
   EmptyState,
   LoadingState,
 } from '@/components/ui';
-import { loadAllExamContents, type ExamContentPack } from '@/data/registry';
+import {
+  getBlueprint,
+  loadAllExamContents,
+  loadAllExamLessons,
+  loadMultipleExamContents,
+  type ExamContentPack,
+} from '@/data/registry';
 import { isQuestionAnswered, scoreQuestion } from '@/engine/scoring';
 import { isSrsCardDue, reviewSrsCard } from '@/engine/srs';
 import { db, recordStudyActivityStreak } from '@/lib/db';
-import type { BookmarkRecord, Lesson, Question, QuestionAnswer, SrsCardRecord } from '@/lib/schema';
+import type {
+  BookmarkRecord,
+  ExamId,
+  Lesson,
+  Question,
+  QuestionAnswer,
+  SrsCardRecord,
+} from '@/lib/schema';
 import { STRINGS } from '@/lib/strings';
 import { useAppStore } from '@/lib/store';
+
+function buildQuestionMap(packs: Iterable<ExamContentPack>): Map<string, Question> {
+  const qMap = new Map<string, Question>();
+  for (const pack of packs) {
+    for (const q of pack.practice) qMap.set(q.id, q);
+    for (const m of Object.values(pack.mocks)) {
+      for (const q of m.questions) qMap.set(q.id, q);
+    }
+  }
+  return qMap;
+}
 
 export default function ReviewPage(): React.ReactElement {
   const pushToast = useAppStore((s) => s.pushToast);
 
   const [loading, setLoading] = React.useState(true);
   const [packs, setPacks] = React.useState<ExamContentPack[]>([]);
+  const [lessons, setLessons] = React.useState<Lesson[]>([]);
+  const [searchLoading, setSearchLoading] = React.useState(false);
   const [srsCards, setSrsCards] = React.useState<SrsCardRecord[]>([]);
   const [bookmarks, setBookmarks] = React.useState<BookmarkRecord[]>([]);
   const [searchQuery, setSearchQuery] = React.useState('');
@@ -35,39 +61,65 @@ export default function ReviewPage(): React.ReactElement {
   const [activeAnswer, setActiveAnswer] = React.useState<QuestionAnswer | undefined>();
   const [checked, setChecked] = React.useState(false);
 
+  const packCacheRef = React.useRef(new Map<string, ExamContentPack>());
+
+  const ensurePacks = React.useCallback(
+    async (exams: ExamId[]): Promise<Map<string, ExamContentPack>> => {
+      const missing = Array.from(new Set(exams)).filter((e) => !packCacheRef.current.has(e));
+      if (missing.length > 0) {
+        const loaded = await loadMultipleExamContents(missing);
+        for (const p of loaded) packCacheRef.current.set(p.exam, p);
+        setPacks(Array.from(packCacheRef.current.values()));
+      }
+      return packCacheRef.current;
+    },
+    [],
+  );
+
   const loadData = React.useCallback(async () => {
-    const [loadedPacks, cards, bms] = await Promise.all([
-      loadAllExamContents(),
+    const [cards, bms] = await Promise.all([
       db.srsCards.toArray(),
       db.bookmarks.orderBy('createdAt').reverse().toArray(),
     ]);
-    setPacks(loadedPacks);
     setSrsCards(cards);
     setBookmarks(bms);
     setLoading(false);
-  }, []);
+    if (cards.length > 0) {
+      await ensurePacks(cards.map((c) => c.exam));
+    }
+  }, [ensurePacks]);
 
   React.useEffect(() => {
-    void loadData();
+    void loadData().catch(() => setLoading(false));
   }, [loadData]);
 
-  const { questionMap, allQuestions, allLessons } = React.useMemo(() => {
-    const qMap = new Map<string, Question>();
-    const lessons: Lesson[] = [];
-    for (const pack of packs) {
-      for (const q of pack.practice) qMap.set(q.id, q);
-      for (const m of Object.values(pack.mocks)) {
-        for (const q of m.questions) qMap.set(q.id, q);
-      }
-      lessons.push(...pack.lessons);
+  const ensureSearchContent = React.useCallback(async () => {
+    setSearchLoading(true);
+    try {
+      const [allPacks, allLessons] = await Promise.all([
+        loadAllExamContents(),
+        loadAllExamLessons(),
+      ]);
+      for (const p of allPacks) packCacheRef.current.set(p.exam, p);
+      setPacks(Array.from(packCacheRef.current.values()));
+      setLessons(allLessons);
+    } catch {
+      // Keep partial content; search simply shows what is available.
     }
-    return { questionMap: qMap, allQuestions: Array.from(qMap.values()), allLessons: lessons };
+    setSearchLoading(false);
+  }, []);
+
+  const { questionMap, allQuestions } = React.useMemo(() => {
+    const qMap = buildQuestionMap(packs);
+    return { questionMap: qMap, allQuestions: Array.from(qMap.values()) };
   }, [packs]);
 
   const dueCards = React.useMemo(() => srsCards.filter((c) => isSrsCardDue(c)), [srsCards]);
 
-  const handleStartSrs = (cardsToRun: SrsCardRecord[]) => {
-    const valid = cardsToRun.filter((c) => questionMap.has(c.questionId));
+  const handleStartSrs = async (cardsToRun: SrsCardRecord[]) => {
+    const packMap = await ensurePacks(cardsToRun.map((c) => c.exam));
+    const qMap = buildQuestionMap(packMap.values());
+    const valid = cardsToRun.filter((c) => qMap.has(c.questionId));
     if (valid.length === 0) return;
     setActiveQueue(valid);
     setQueueIndex(0);
@@ -81,7 +133,10 @@ export default function ReviewPage(): React.ReactElement {
     const q = card ? questionMap.get(card.questionId) : undefined;
     if (!card || !q) return;
 
-    const result = scoreQuestion(q, activeAnswer);
+    const bp = getBlueprint(q.exam);
+    const result = scoreQuestion(q, activeAnswer, {
+      wrongCodePenaltyRatio: bp?.linkageScoring?.wrongCodePenaltyRatio ?? 0.25,
+    });
     const updatedCard = reviewSrsCard(card, result.isFullCredit, Date.now());
     await db.srsCards.put(updatedCard);
     await recordStudyActivityStreak();
@@ -109,21 +164,43 @@ export default function ReviewPage(): React.ReactElement {
     setBookmarks((prev) => prev.filter((b) => b.key !== key));
   };
 
+  const activeCard = activeQueue ? activeQueue[queueIndex] : undefined;
+  const activeQ = activeCard
+    ? (questionMap.get(activeCard.questionId) ??
+      buildQuestionMap(packCacheRef.current.values()).get(activeCard.questionId))
+    : undefined;
+
+  React.useEffect(() => {
+    if (activeQueue && (!activeCard || !activeQ)) {
+      setActiveQueue(null);
+    }
+  }, [activeQueue, activeCard, activeQ]);
+
+  React.useEffect(() => {
+    if (activeQueue) window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  }, [activeQueue, queueIndex]);
+
   if (loading) return <LoadingState />;
 
   // Active SRS Runner View
   if (activeQueue) {
-    const currentCard = activeQueue[queueIndex];
-    const currentQ = currentCard ? questionMap.get(currentCard.questionId) : undefined;
-    if (!currentCard || !currentQ) {
-      setActiveQueue(null);
+    if (!activeCard || !activeQ) {
       return <LoadingState />;
     }
+    const currentCard = activeCard;
+    const currentQ = activeQ;
 
     return (
       <div className="mx-auto max-w-4xl space-y-5">
         <div className="flex items-center justify-between">
-          <Button variant="ghost" size="sm" onClick={() => setActiveQueue(null)}>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setActiveQueue(null);
+              void loadData();
+            }}
+          >
             {STRINGS.common.back}
           </Button>
           <div className="flex items-center gap-2">
@@ -134,6 +211,14 @@ export default function ReviewPage(): React.ReactElement {
               {queueIndex + 1} / {activeQueue.length}
             </Badge>
           </div>
+        </div>
+
+        <div className="sr-only" aria-live="polite" role="status">
+          {STRINGS.a11y.questionChanged(
+            queueIndex + 1,
+            activeQueue.length,
+            STRINGS.common.questionTypes[currentQ.type],
+          )}
         </div>
 
         <Card>
@@ -169,7 +254,7 @@ export default function ReviewPage(): React.ReactElement {
   // Global search results
   const qLower = searchQuery.trim().toLowerCase();
   const matchedLessons = qLower
-    ? allLessons.filter(
+    ? lessons.filter(
         (l) =>
           l.titleTh.toLowerCase().includes(qLower) ||
           l.summaryTh.toLowerCase().includes(qLower) ||
@@ -198,33 +283,42 @@ export default function ReviewPage(): React.ReactElement {
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-2xl font-bold text-ink">{STRINGS.review.title}</h1>
+        <h1 className="text-balance text-2xl font-bold text-ink">{STRINGS.review.title}</h1>
         <p className="mt-1 text-sm text-ink-muted">{STRINGS.review.subtitle}</p>
       </header>
 
-      <Tabs.Root defaultValue="srs" className="space-y-4">
-        <Tabs.List className="grid grid-cols-2 gap-2 rounded-2xl border border-border bg-surface p-1.5 sm:grid-cols-4">
+      <Tabs.Root
+        defaultValue="srs"
+        className="space-y-4"
+        onValueChange={(value) => {
+          if (value === 'search') void ensureSearchContent();
+        }}
+      >
+        <Tabs.List
+          aria-label={STRINGS.review.title}
+          className="grid grid-cols-2 gap-2 rounded-2xl border border-border bg-surface p-1.5 sm:grid-cols-4"
+        >
           <Tabs.Trigger
             value="srs"
-            className="min-h-[40px] rounded-xl px-3 py-2 text-xs font-semibold text-ink-muted transition data-[state=active]:bg-brand data-[state=active]:text-white sm:text-sm"
+            className="min-h-[44px] rounded-xl px-3 py-2 text-xs font-semibold text-ink-muted transition data-[state=active]:bg-brand-solid data-[state=active]:text-white sm:text-sm"
           >
             {STRINGS.review.tabSrs} ({dueCards.length})
           </Tabs.Trigger>
           <Tabs.Trigger
             value="mistakes"
-            className="min-h-[40px] rounded-xl px-3 py-2 text-xs font-semibold text-ink-muted transition data-[state=active]:bg-brand data-[state=active]:text-white sm:text-sm"
+            className="min-h-[44px] rounded-xl px-3 py-2 text-xs font-semibold text-ink-muted transition data-[state=active]:bg-brand-solid data-[state=active]:text-white sm:text-sm"
           >
             {STRINGS.review.tabMistakes} ({srsCards.length})
           </Tabs.Trigger>
           <Tabs.Trigger
             value="bookmarks"
-            className="min-h-[40px] rounded-xl px-3 py-2 text-xs font-semibold text-ink-muted transition data-[state=active]:bg-brand data-[state=active]:text-white sm:text-sm"
+            className="min-h-[44px] rounded-xl px-3 py-2 text-xs font-semibold text-ink-muted transition data-[state=active]:bg-brand-solid data-[state=active]:text-white sm:text-sm"
           >
             {STRINGS.review.tabBookmarks} ({bookmarks.length})
           </Tabs.Trigger>
           <Tabs.Trigger
             value="search"
-            className="min-h-[40px] rounded-xl px-3 py-2 text-xs font-semibold text-ink-muted transition data-[state=active]:bg-brand data-[state=active]:text-white sm:text-sm"
+            className="min-h-[44px] rounded-xl px-3 py-2 text-xs font-semibold text-ink-muted transition data-[state=active]:bg-brand-solid data-[state=active]:text-white sm:text-sm"
           >
             {STRINGS.review.tabSearch}
           </Tabs.Trigger>
@@ -232,16 +326,16 @@ export default function ReviewPage(): React.ReactElement {
 
         {/* SRS Tab */}
         <Tabs.Content value="srs" className="space-y-4">
-          <div className="grid grid-cols-5 gap-2">
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
             {([1, 2, 3, 4, 5] as const).map((box) => {
               const count = srsCards.filter((c) => c.box === box).length;
               return (
                 <Card key={box} className="p-3 text-center">
-                  <p className="text-[11px] font-semibold text-ink-muted">
+                  <p className="whitespace-nowrap text-xs font-semibold text-ink-muted">
                     {STRINGS.review.boxLabel} {box}
                   </p>
                   <p className="mt-1 text-xl font-bold text-brand">{count}</p>
-                  <p className="text-[10px] text-ink-muted">
+                  <p className="whitespace-nowrap text-xs text-ink-muted">
                     {STRINGS.review.boxIntervals[box - 1]}
                   </p>
                 </Card>
@@ -257,7 +351,7 @@ export default function ReviewPage(): React.ReactElement {
                 </p>
                 <p className="text-xs text-ink-muted">{STRINGS.review.subtitle}</p>
               </div>
-              <Button onClick={() => handleStartSrs(dueCards)}>
+              <Button onClick={() => void handleStartSrs(dueCards)}>
                 <Play className="h-4 w-4" />
                 {STRINGS.review.startSrsCta}
               </Button>
@@ -268,8 +362,8 @@ export default function ReviewPage(): React.ReactElement {
               icon={<RotateCcw className="h-6 w-6" />}
               action={
                 srsCards.length > 0 ? (
-                  <Button variant="outline" onClick={() => handleStartSrs(srsCards)}>
-                    ทบทวนคลังข้อผิดทั้งหมด ({srsCards.length} {STRINGS.common.items})
+                  <Button variant="outline" onClick={() => void handleStartSrs(srsCards)}>
+                    {STRINGS.review.reviewAllMistakes} ({srsCards.length} {STRINGS.common.items})
                   </Button>
                 ) : undefined
               }
@@ -295,7 +389,10 @@ export default function ReviewPage(): React.ReactElement {
                       <Badge>
                         {STRINGS.review.boxLabel} {card.box}
                       </Badge>
-                      <Badge variant="warning">ผิด {card.wrongCount} ครั้ง</Badge>
+                      <Badge variant="warning">
+                        {STRINGS.review.wrongCountPrefix} {card.wrongCount}{' '}
+                        {STRINGS.review.timesUnit}
+                      </Badge>
                     </div>
                     <p className="mt-1.5 truncate text-sm font-semibold text-ink">
                       {q
@@ -308,9 +405,14 @@ export default function ReviewPage(): React.ReactElement {
                     </p>
                   </div>
                   {q ? (
-                    <Button size="sm" variant="outline" onClick={() => handleStartSrs([card])}>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="shrink-0 whitespace-nowrap"
+                      onClick={() => void handleStartSrs([card])}
+                    >
                       <RotateCcw className="h-4 w-4" />
-                      ฝึกซ้ำ
+                      {STRINGS.review.retryOneCta}
                     </Button>
                   ) : null}
                 </Card>
@@ -349,7 +451,7 @@ export default function ReviewPage(): React.ReactElement {
                   <Button
                     size="icon"
                     variant="ghost"
-                    aria-label={STRINGS.common.close}
+                    aria-label={`${STRINGS.a11y.removeBookmark} ${bm.titleTh}`}
                     onClick={() => void handleRemoveBookmark(bm.key)}
                   >
                     <Trash2 className="h-4 w-4 text-rose-500" />
@@ -369,11 +471,14 @@ export default function ReviewPage(): React.ReactElement {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={STRINGS.common.searchPlaceholder}
+              aria-label={STRINGS.common.searchPlaceholder}
               className="min-h-[48px] w-full rounded-xl border border-border bg-surface pl-10 pr-4 text-sm text-ink"
             />
           </div>
 
-          {!qLower ? (
+          {qLower && searchLoading ? (
+            <LoadingState />
+          ) : !qLower ? (
             <EmptyState
               title={STRINGS.review.tabSearch}
               description={STRINGS.review.searchEmptyPrompt}
@@ -429,7 +534,12 @@ export default function ReviewPage(): React.ReactElement {
                                 : q.stem}
                           </p>
                         </div>
-                        <Button asChild size="sm" variant="outline">
+                        <Button
+                          asChild
+                          size="sm"
+                          variant="outline"
+                          className="shrink-0 whitespace-nowrap"
+                        >
                           <Link to={`/practice?exam=${q.exam}`}>{STRINGS.nav.practice}</Link>
                         </Button>
                       </div>

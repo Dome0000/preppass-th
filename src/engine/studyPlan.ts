@@ -1,3 +1,4 @@
+import { STRINGS } from '@/lib/strings';
 import type { ExamBlueprint, ItemHistoryRecord, UserProfile } from '@/lib/schema';
 import { daysUntil } from '@/lib/utils';
 
@@ -49,11 +50,18 @@ export function generateStudyPlan(
   for (const weak of weakSorted.slice(0, 2)) {
     const bp = blueprints.find((b) => b.exam === weak.exam);
     if (!bp) continue;
+    let subtopicTitle: string | undefined;
+    for (const part of bp.parts) {
+      for (const sec of part.sections) {
+        const found = sec.subtopics.find((sub) => sub.id === weak.subtopic);
+        if (found) subtopicTitle = found.titleTh;
+      }
+    }
     items.push({
       exam: bp.exam,
       examCode: bp.code,
-      focusLabelTh: `ซ่อมจุดอ่อน: ${weak.subtopic}`,
-      reasonTh: `ความแม่นยำปัจจุบัน ${Math.round(weak.pct)}% (จาก ${weak.count} ข้อ)`,
+      focusLabelTh: STRINGS.dashboard.studyPlanWeakFocus(subtopicTitle ?? weak.subtopic),
+      reasonTh: STRINGS.dashboard.studyPlanWeakReason(Math.round(weak.pct), weak.count),
       recommendedItems: Math.min(15, Math.max(5, Math.round(profile.dailyGoal * 0.5))),
       actionPath: `/practice?exam=${bp.exam}`,
     });
@@ -65,18 +73,18 @@ export function generateStudyPlan(
     const examHistory = history.filter((h) => h.exam === bp.exam);
     const urgencyNote =
       daysLeft !== null && daysLeft <= 30 && daysLeft > 0
-        ? `เหลือ ${daysLeft} วัน — เน้นจับเวลาเสมือนจริง`
+        ? STRINGS.dashboard.studyPlanUrgencyMock(daysLeft)
         : examHistory.length === 0
-          ? 'ยังไม่ได้เริ่มฝึกวิชานี้ แนะนำอ่านบทเรียนและลองทำชุดตัวอย่าง'
-          : `ทำไปแล้ว ${examHistory.length} ข้อ — รักษาความสม่ำเสมอ`;
+          ? STRINGS.dashboard.studyPlanUrgencyNotStarted
+          : STRINGS.dashboard.studyPlanUrgencyKeepGoing(examHistory.length);
 
     items.push({
       exam: bp.exam,
       examCode: bp.code,
       focusLabelTh:
         daysLeft !== null && daysLeft <= 30
-          ? `สอบจำลอง ${bp.code} จับเวลา`
-          : `ฝึกทำและทบทวน ${bp.code}`,
+          ? STRINGS.dashboard.studyPlanActionMock(bp.code)
+          : STRINGS.dashboard.studyPlanActionPractice(bp.code),
       reasonTh: urgencyNote,
       recommendedItems: Math.max(5, Math.round(profile.dailyGoal / activeBlueprints.length)),
       actionPath: daysLeft !== null && daysLeft <= 30 ? '/mock' : `/practice?exam=${bp.exam}`,

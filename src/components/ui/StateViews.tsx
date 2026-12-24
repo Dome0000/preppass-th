@@ -43,7 +43,7 @@ export function EmptyState({
       <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-surface-muted text-ink-muted">
         {icon ?? <Inbox className="h-6 w-6" />}
       </div>
-      <h3 className="text-base font-semibold text-ink">{title}</h3>
+      <h2 className="text-base font-semibold text-ink">{title}</h2>
       {description ? <p className="mt-1 max-w-md text-sm text-ink-muted">{description}</p> : null}
       {action ? <div className="mt-4">{action}</div> : null}
     </div>
@@ -65,7 +65,7 @@ export function ErrorState({
       className="flex flex-col items-center justify-center rounded-2xl border border-rose-200 bg-rose-50/60 p-8 text-center dark:border-rose-900 dark:bg-rose-950/30"
     >
       <AlertCircle className="mb-3 h-8 w-8 text-rose-600 dark:text-rose-400" />
-      <h3 className="text-base font-semibold text-ink">{title}</h3>
+      <h2 className="text-base font-semibold text-ink">{title}</h2>
       <p className="mt-1 max-w-md text-sm text-ink-muted">{message}</p>
       {onRetry ? (
         <Button variant="outline" size="sm" onClick={onRetry} className="mt-4">
@@ -116,7 +116,7 @@ export function ToastContainer(): React.ReactElement | null {
             type="button"
             onClick={() => dismiss(toast.id)}
             aria-label={STRINGS.common.close}
-            className="rounded-md p-1 opacity-70 hover:opacity-100"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md opacity-80 hover:opacity-100"
           >
             <X className="h-4 w-4" />
           </button>

@@ -13,7 +13,14 @@ export default defineConfig(({ mode }) => {
       react(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['favicon.svg', '404.html', 'icons/icon-192.svg', 'icons/icon-512.svg'],
+        injectRegister: 'script-defer',
+        includeAssets: [
+          'favicon.svg',
+          '404.html',
+          'robots.txt',
+          'icons/icon-192.svg',
+          'icons/icon-512.svg',
+        ],
         manifest: {
           name: 'PrepPass TH — เตรียมสอบ TCAS TGAT / TPAT',
           short_name: 'PrepPass TH',

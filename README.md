@@ -47,7 +47,7 @@
 ## Tech Stack
 
 - **Core:** Vite 6, React 18, TypeScript (Strict), Tailwind CSS 3
-- **UI & A11y:** Radix UI Primitives, Lucide Icons, `IBM Plex Sans Thai` + `Sarabun` + `Inter`
+- **UI & A11y:** Radix UI Primitives, Lucide Icons, `IBM Plex Sans Thai` + `Sarabun` (self-hosted WOFF2, no external font CDN)
 - **Routing & State:** React Router (`BrowserRouter` + `404.html` GitHub Pages fallback), Zustand
 - **On-Device Storage & Validation:** Dexie (IndexedDB), Zod
 - **Rich Content & Charts (Lazy-loaded):** KaTeX, Marked + DOMPurify, Inline SVG, Recharts

@@ -1,11 +1,5 @@
 import { create } from 'zustand';
-import {
-  DEFAULT_PROFILE,
-  DEFAULT_SETTINGS,
-  db,
-  getOrCreateProfile,
-  getOrCreateSettings,
-} from './db';
+import { DEFAULT_PROFILE, DEFAULT_SETTINGS } from './defaults';
 import type { UserProfile, UserSettings } from './schema';
 
 export interface ToastItem {
@@ -26,6 +20,9 @@ interface AppStoreState {
   dismissToast: (id: string) => void;
 }
 
+export const THEME_STORAGE_KEY = 'preppass-theme';
+export const FONT_SIZE_STORAGE_KEY = 'preppass-font-size';
+
 export function applyThemeToDocument(theme: UserSettings['theme']): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
@@ -35,11 +32,21 @@ export function applyThemeToDocument(theme: UserSettings['theme']): void {
     window.matchMedia('(prefers-color-scheme: dark)').matches;
   const useDark = theme === 'dark' || (theme === 'system' && prefersDark);
   root.classList.toggle('dark', useDark);
+  try {
+    window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+  } catch {
+    // Storage can be unavailable in private mode; theme still applies for this session.
+  }
 }
 
 export function applyFontSizeToDocument(fontSize: UserSettings['fontSize']): void {
   if (typeof document === 'undefined') return;
   document.documentElement.setAttribute('data-font-size', fontSize);
+  try {
+    window.localStorage.setItem(FONT_SIZE_STORAGE_KEY, fontSize);
+  } catch {
+    // Storage can be unavailable in private mode; font size still applies for this session.
+  }
 }
 
 export const useAppStore = create<AppStoreState>((set, get) => ({
@@ -49,6 +56,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
   toasts: [],
 
   hydrate: async () => {
+    const { getOrCreateProfile, getOrCreateSettings } = await import('./db');
     const [profile, settings] = await Promise.all([getOrCreateProfile(), getOrCreateSettings()]);
     applyThemeToDocument(settings.theme);
     applyFontSizeToDocument(settings.fontSize);
@@ -57,12 +65,14 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
 
   updateProfile: async (patch) => {
     const next: UserProfile = { ...get().profile, ...patch, id: 'default' };
+    const { db } = await import('./db');
     await db.profile.put(next);
     set({ profile: next });
   },
 
   updateSettings: async (patch) => {
     const next: UserSettings = { ...get().settings, ...patch, id: 'default' };
+    const { db } = await import('./db');
     await db.settings.put(next);
     applyThemeToDocument(next.theme);
     applyFontSizeToDocument(next.fontSize);

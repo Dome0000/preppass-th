@@ -2,9 +2,9 @@ import * as React from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { BookOpen, CheckCircle2, Clock, Search } from 'lucide-react';
 import { Badge, Card, CardHeader, CardTitle, EmptyState, LoadingState } from '@/components/ui';
-import { getAllBlueprints, loadAllExamContents, type ExamContentPack } from '@/data/registry';
+import { getAllBlueprints, loadAllExamLessons } from '@/data/registry';
 import { db } from '@/lib/db';
-import type { LessonProgressRecord } from '@/lib/schema';
+import type { Lesson, LessonProgressRecord } from '@/lib/schema';
 import { STRINGS } from '@/lib/strings';
 import { cn, getExamAccentClasses } from '@/lib/utils';
 
@@ -15,22 +15,24 @@ export default function LearnPage(): React.ReactElement {
 
   const [selectedExam, setSelectedExam] = React.useState(initialExam);
   const [query, setQuery] = React.useState('');
-  const [packs, setPacks] = React.useState<ExamContentPack[]>([]);
+  const [lessons, setLessons] = React.useState<Lesson[]>([]);
   const [progress, setProgress] = React.useState<Record<string, LessonProgressRecord>>({});
   const [loading, setLoading] = React.useState(true);
 
   React.useEffect(() => {
     let active = true;
-    void Promise.all([loadAllExamContents(), db.lessonProgress.toArray()]).then(
-      ([loadedPacks, progList]) => {
+    void Promise.all([loadAllExamLessons(), db.lessonProgress.toArray()])
+      .then(([loadedLessons, progList]) => {
         if (!active) return;
-        setPacks(loadedPacks);
+        setLessons(loadedLessons);
         const map: Record<string, LessonProgressRecord> = {};
         for (const p of progList) map[p.lessonId] = p;
         setProgress(map);
         setLoading(false);
-      },
-    );
+      })
+      .catch(() => {
+        if (active) setLoading(false);
+      });
     return () => {
       active = false;
     };
@@ -43,9 +45,7 @@ export default function LearnPage(): React.ReactElement {
     setSearchParams(searchParams, { replace: true });
   };
 
-  if (loading) return <LoadingState />;
-
-  const allLessons = packs.flatMap((p) => p.lessons);
+  const allLessons = lessons;
   const filtered = allLessons.filter((lesson) => {
     if (selectedExam !== 'all' && lesson.exam !== selectedExam) return false;
     if (query.trim()) {
@@ -73,9 +73,9 @@ export default function LearnPage(): React.ReactElement {
             type="button"
             onClick={() => handleSelectExam('all')}
             className={cn(
-              'min-h-[40px] rounded-xl border px-3 text-xs font-semibold transition',
+              'min-h-[44px] rounded-xl border px-3 text-xs font-semibold transition',
               selectedExam === 'all'
-                ? 'border-brand bg-brand text-white'
+                ? 'border-brand-solid bg-brand-solid text-white'
                 : 'border-border bg-surface text-ink-muted hover:text-ink',
             )}
           >
@@ -87,9 +87,9 @@ export default function LearnPage(): React.ReactElement {
               type="button"
               onClick={() => handleSelectExam(bp.exam)}
               className={cn(
-                'min-h-[40px] rounded-xl border px-3 text-xs font-semibold transition',
+                'min-h-[44px] rounded-xl border px-3 text-xs font-semibold transition',
                 selectedExam === bp.exam
-                  ? 'border-brand bg-brand text-white'
+                  ? 'border-brand-solid bg-brand-solid text-white'
                   : 'border-border bg-surface text-ink-muted hover:text-ink',
               )}
             >
@@ -105,12 +105,15 @@ export default function LearnPage(): React.ReactElement {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={STRINGS.common.searchPlaceholder}
+            aria-label={STRINGS.common.searchPlaceholder}
             className="min-h-[44px] w-full rounded-xl border border-border bg-surface pl-9 pr-3 text-sm text-ink"
           />
         </div>
       </div>
 
-      {filtered.length === 0 ? (
+      {loading ? (
+        <LoadingState />
+      ) : filtered.length === 0 ? (
         <EmptyState title={STRINGS.learn.emptyLessons} icon={<BookOpen className="h-6 w-6" />} />
       ) : (
         <div className="grid gap-4 md:grid-cols-2">

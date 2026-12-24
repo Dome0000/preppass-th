@@ -15,6 +15,7 @@ export function QuestionRenderer({
   showFeedback = false,
   disabled = false,
   showShortcutHints = false,
+  groupLabel,
   onChange,
 }: {
   question: Question;
@@ -22,6 +23,7 @@ export function QuestionRenderer({
   showFeedback?: boolean;
   disabled?: boolean;
   showShortcutHints?: boolean;
+  groupLabel?: string;
   onChange: (answer: QuestionAnswer) => void;
 }): React.ReactElement {
   return (
@@ -38,6 +40,7 @@ export function QuestionRenderer({
             showFeedback={showFeedback}
             disabled={disabled}
             showShortcutHints={showShortcutHints}
+            groupLabel={groupLabel}
             onSelect={(choiceId) => onChange({ kind: 'single', choiceId })}
           />
         </div>
@@ -50,6 +53,7 @@ export function QuestionRenderer({
           showFeedback={showFeedback}
           disabled={disabled}
           showShortcutHints={showShortcutHints}
+          groupLabel={groupLabel}
           onChange={onChange}
         />
       ) : null}
@@ -61,6 +65,7 @@ export function QuestionRenderer({
           showFeedback={showFeedback}
           disabled={disabled}
           showShortcutHints={showShortcutHints}
+          groupLabel={groupLabel}
           onChange={onChange}
         />
       ) : null}
@@ -71,6 +76,7 @@ export function QuestionRenderer({
           answer={answer}
           showFeedback={showFeedback}
           disabled={disabled}
+          groupLabel={groupLabel}
           onChange={onChange}
         />
       ) : null}

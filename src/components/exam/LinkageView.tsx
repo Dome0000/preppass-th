@@ -77,7 +77,7 @@ function LinkageDiagram({
           <GitBranch className="h-4 w-4 text-brand" />
           {STRINGS.linkage.diagramTitle}
         </h4>
-        <div className="flex flex-wrap gap-2 text-[11px]">
+        <div className="flex flex-wrap gap-2 text-xs">
           <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300">
             <span className="h-2 w-4 rounded bg-emerald-600" />
             {STRINGS.linkage.legendCorrect}
@@ -174,7 +174,7 @@ function LinkageDiagram({
                   x={mx}
                   y={my + 3.5}
                   textAnchor="middle"
-                  fontSize="10"
+                  fontSize="12"
                   fontWeight="700"
                   fill={stroke}
                 >
@@ -243,6 +243,15 @@ export function LinkageView({
     setErrorMsg(null);
   }, [question.id, question.statements]);
 
+  const handleSelectActiveCode = (code: string) => {
+    setActiveCode(code);
+    setErrorMsg(null);
+    if (targetCode === code) {
+      const nextTarget = question.statements.find((s) => s.code !== code)?.code;
+      if (nextTarget) setTargetCode(nextTarget);
+    }
+  };
+
   const activeLinks = linksMap[activeCode] ?? [];
 
   const updateLinksForActive = (nextLinks: LinkageLink[]) => {
@@ -309,20 +318,18 @@ export function LinkageView({
         <button
           key={`m-${code}-${match.index}`}
           type="button"
-          onClick={() => {
-            setActiveCode(code);
-            setErrorMsg(null);
-          }}
+          aria-pressed={isSelected}
+          onClick={() => handleSelectActiveCode(code)}
           className={cn(
-            'mx-0.5 inline rounded-md border px-1.5 py-0.5 text-left font-medium transition',
+            'mx-0.5 inline-block min-h-[44px] max-w-full rounded-md border px-2 py-1 text-left align-middle font-medium leading-snug transition',
             isSelected
-              ? 'border-brand bg-brand text-white shadow-sm'
+              ? 'border-brand-solid bg-brand-solid text-white shadow-sm'
               : hasAnswer
                 ? 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-200'
                 : 'border-rose-200 bg-rose-50/70 text-rose-900 hover:border-brand dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200',
           )}
         >
-          <span className="mr-1 text-[11px] font-bold opacity-85">{code}</span>
+          <span className="mr-1 text-xs font-bold opacity-85">{code}</span>
           <span>{phrase}</span>
         </button>,
       );
@@ -368,10 +375,8 @@ export function LinkageView({
                   <button
                     key={st.code}
                     type="button"
-                    onClick={() => {
-                      setActiveCode(st.code);
-                      setErrorMsg(null);
-                    }}
+                    aria-pressed={isActive}
+                    onClick={() => handleSelectActiveCode(st.code)}
                     className={cn(
                       'flex min-h-[44px] w-full min-w-0 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm transition',
                       isActive
@@ -393,7 +398,7 @@ export function LinkageView({
                           </Badge>
                         ))
                       ) : (
-                        <span className="text-[11px] text-ink-muted">—</span>
+                        <span className="text-xs text-ink-muted">—</span>
                       )}
                       {showFeedback ? (
                         <Badge variant="success">{expected.map(formatLinkCode).join(', ')}</Badge>
@@ -417,16 +422,16 @@ export function LinkageView({
                   activeLinks.map((link, i) => (
                     <span
                       key={`${formatLinkCode(link)}-${i}`}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-brand/30 bg-brand-soft px-3 py-1 text-xs font-bold text-brand"
+                      className="inline-flex min-h-[44px] items-center gap-0.5 rounded-full border border-brand/30 bg-brand-soft pl-3.5 pr-0.5 text-xs font-bold text-brand"
                     >
                       {formatLinkCode(link)}
                       <button
                         type="button"
                         onClick={() => handleRemoveLink(i)}
-                        aria-label={`${STRINGS.common.close} ${formatLinkCode(link)}`}
-                        className="rounded-full p-0.5 hover:bg-brand/20"
+                        aria-label={`${STRINGS.a11y.removeCode} ${formatLinkCode(link)}`}
+                        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full hover:bg-brand/20"
                       >
-                        <Trash2 className="h-3 w-3" />
+                        <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </span>
                   ))
@@ -435,7 +440,7 @@ export function LinkageView({
                 )}
               </div>
 
-              <div className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2">
+              <div className="mt-4 grid min-w-0 grid-cols-1 gap-3">
                 <label className="block min-w-0 text-xs font-medium text-ink-muted">
                   {STRINGS.linkage.targetLabel}
                   <select

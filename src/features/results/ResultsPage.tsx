@@ -22,7 +22,7 @@ import {
   LoadingState,
   ProgressBar,
 } from '@/components/ui';
-import { getBlueprint, loadAllExamContents } from '@/data/registry';
+import { getBlueprint, getSubtopicTitleById, loadMultipleExamContents } from '@/data/registry';
 import { db } from '@/lib/db';
 import type { ExamSessionRecord, Question } from '@/lib/schema';
 import { STRINGS } from '@/lib/strings';
@@ -56,12 +56,21 @@ export default function ResultsPage(): React.ReactElement {
         return;
       }
 
+      const neededExams =
+        record.mode === 'combined-mock' ? ['tgat1', 'tgat2', 'tgat3'] : [record.exam];
       const [allPacks, allSameExamSessions] = await Promise.all([
-        loadAllExamContents(),
+        loadMultipleExamContents(neededExams),
         db.sessions
           .where('exam')
           .equals(record.exam)
-          .filter((s) => s.status === 'completed' && Boolean(s.scoreSummary))
+          .filter(
+            (s) =>
+              s.status === 'completed' &&
+              Boolean(s.scoreSummary) &&
+              (record.mode === 'combined-mock'
+                ? s.mode === 'combined-mock'
+                : s.mode !== 'combined-mock'),
+          )
           .toArray(),
       ]);
 
@@ -86,7 +95,10 @@ export default function ResultsPage(): React.ReactElement {
       setLoading(false);
     }
 
-    void load();
+    void load().catch(() => {
+      if (!active) return;
+      setLoading(false);
+    });
     return () => {
       active = false;
     };
@@ -98,10 +110,21 @@ export default function ResultsPage(): React.ReactElement {
   }
 
   const summary = session.scoreSummary;
-  const blueprint = getBlueprint(session.exam);
-  const examCode = blueprint?.code ?? session.exam.toUpperCase();
+  const isCombined = session.mode === 'combined-mock';
+  const blueprint = isCombined ? undefined : getBlueprint(session.exam);
+  const examCode = isCombined ? 'TGAT' : (blueprint?.code ?? session.exam.toUpperCase());
+  const rawTargetScore = isCombined
+    ? (profile.targetScores.tgat1 ?? 70) +
+      (profile.targetScores.tgat2 ?? 70) +
+      (profile.targetScores.tgat3 ?? 75)
+    : (profile.targetScores[session.exam] ?? Math.round(summary.officialMaxScore * 0.7));
   const targetScore =
-    profile.targetScores[session.exam] ?? Math.round(summary.officialMaxScore * 0.7);
+    !isCombined &&
+    blueprint &&
+    blueprint.maxScore > 0 &&
+    summary.officialMaxScore !== blueprint.maxScore
+      ? Number(((rawTargetScore / blueprint.maxScore) * summary.officialMaxScore).toFixed(1))
+      : rawTargetScore;
   const targetGap = Number((targetScore - summary.officialScore).toFixed(1));
   const flaggedSet = new Set(session.flaggedIds);
 
@@ -133,7 +156,7 @@ export default function ResultsPage(): React.ReactElement {
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex shrink-0 flex-wrap gap-2">
           <Button
             variant="outline"
             size="sm"
@@ -186,7 +209,8 @@ export default function ResultsPage(): React.ReactElement {
             </p>
           ) : (
             <p className="mt-1 text-xs text-ink-muted">
-              ตอบแล้ว {summary.answeredCount} / {summary.totalQuestions} {STRINGS.common.items}
+              {STRINGS.results.answeredPrefix} {summary.answeredCount} / {summary.totalQuestions}{' '}
+              {STRINGS.common.items}
             </p>
           )}
         </Card>
@@ -202,8 +226,8 @@ export default function ResultsPage(): React.ReactElement {
                 T = {summary.estimatedTScore.tScore}
               </p>
               <p className="mt-1 text-xs font-medium text-teal-700 dark:text-teal-300">
-                {STRINGS.results.percentileLabel} {summary.estimatedTScore.percentile} (
-                {summary.estimatedTScore.benchmarkYear})
+                {STRINGS.results.percentileLabel} {summary.estimatedTScore.percentile} •{' '}
+                {summary.estimatedTScore.benchmarkYear}
               </p>
             </>
           ) : (
@@ -238,18 +262,22 @@ export default function ResultsPage(): React.ReactElement {
               {STRINGS.results.targetComparison} ({targetScore}/{summary.officialMaxScore})
             </p>
             {targetGap <= 0 ? (
-              <Badge variant="success">
+              <Badge variant="success" className="shrink-0 whitespace-nowrap">
                 <CheckCircle2 className="h-3 w-3" />
                 {STRINGS.results.targetMet}
               </Badge>
             ) : (
-              <Badge variant="warning">
+              <Badge variant="warning" className="shrink-0 whitespace-nowrap">
                 {STRINGS.results.targetGapPrefix} {targetGap} {STRINGS.results.targetGapSuffix}
               </Badge>
             )}
           </div>
           <div className="mt-3">
-            <ProgressBar value={summary.officialScore} max={targetScore} />
+            <ProgressBar
+              value={summary.officialScore}
+              max={targetScore}
+              label={STRINGS.results.targetComparison}
+            />
           </div>
         </Card>
 
@@ -271,10 +299,14 @@ export default function ResultsPage(): React.ReactElement {
                 <div className="flex items-center justify-between gap-2 text-xs">
                   <span className="font-medium text-ink">{sec.sectionTitleTh}</span>
                   <span className="shrink-0 font-semibold text-ink">
-                    {sec.earned}/{sec.possible} ({sec.scaled100}%) • {sec.avgSecondsPerItem}s/ข้อ
+                    {sec.earned}/{sec.possible} ({sec.scaled100}%) • {sec.avgSecondsPerItem}{' '}
+                    {STRINGS.results.secPerItemShort}
                   </span>
                 </div>
-                <ProgressBar value={sec.scaled100} />
+                <ProgressBar
+                  value={sec.scaled100}
+                  label={`${STRINGS.results.sectionBreakdownTitle} ${sec.sectionTitleTh}`}
+                />
               </div>
             ))}
           </div>
@@ -301,13 +333,15 @@ export default function ResultsPage(): React.ReactElement {
         <CardHeader>
           <CardTitle>{STRINGS.results.topicBreakdownTitle}</CardTitle>
         </CardHeader>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex shrink-0 flex-wrap gap-2">
           {summary.topicBreakdown.map((t) => (
             <div
               key={`${t.topic}-${t.subtopic}`}
               className="rounded-xl border border-border bg-surface-muted/50 px-3 py-2 text-xs"
             >
-              <span className="font-semibold text-ink">{t.topic}</span>
+              <span className="font-semibold text-ink">
+                {getSubtopicTitleById(t.subtopic) ?? t.topic}
+              </span>
               <span className="mx-1.5 text-ink-muted">•</span>
               <span
                 className={cn(
@@ -330,7 +364,7 @@ export default function ResultsPage(): React.ReactElement {
       <section className="space-y-4">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <h2 className="text-xl font-bold text-ink">{STRINGS.results.reviewSectionTitle}</h2>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex shrink-0 flex-wrap gap-2">
             {(
               [
                 ['all', STRINGS.results.filterAll],
@@ -341,11 +375,12 @@ export default function ResultsPage(): React.ReactElement {
               <button
                 key={key}
                 type="button"
+                aria-pressed={reviewFilter === key}
                 onClick={() => setReviewFilter(key)}
                 className={cn(
-                  'min-h-[38px] rounded-xl border px-3 text-xs font-semibold transition',
+                  'min-h-[44px] rounded-xl border px-3 text-xs font-semibold transition',
                   reviewFilter === key
-                    ? 'border-brand bg-brand text-white'
+                    ? 'border-brand-solid bg-brand-solid text-white'
                     : 'border-border bg-surface text-ink-muted hover:text-ink',
                 )}
               >
@@ -386,6 +421,7 @@ export default function ResultsPage(): React.ReactElement {
                 answer={session.answers[q.id]}
                 showFeedback
                 disabled
+                groupLabel={`${STRINGS.a11y.choicesGroup} ${STRINGS.common.items} ${origIdx + 1}`}
                 onChange={() => undefined}
               />
             </Card>

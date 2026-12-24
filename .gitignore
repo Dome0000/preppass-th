@@ -5,6 +5,7 @@ coverage/
 playwright-report/
 test-results/
 .vite/
+audit-screenshots/
 *.local
 .DS_Store
 Thumbs.db

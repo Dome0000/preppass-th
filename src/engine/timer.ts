@@ -2,13 +2,21 @@
  * Drift-corrected wall-clock timer helpers.
  * Never relies on setInterval tick counts; always derives remaining seconds from wall-clock elapsed time.
  */
-export function computeRemainingSeconds(
+export function computeRemainingExactSeconds(
   remainingAtLastSaveSec: number,
   lastSavedAtMs: number,
   nowMs: number = Date.now(),
 ): number {
   const elapsedSec = Math.max(0, (nowMs - lastSavedAtMs) / 1000);
-  return Math.max(0, Math.ceil(remainingAtLastSaveSec - elapsedSec));
+  return Math.max(0, remainingAtLastSaveSec - elapsedSec);
+}
+
+export function computeRemainingSeconds(
+  remainingAtLastSaveSec: number,
+  lastSavedAtMs: number,
+  nowMs: number = Date.now(),
+): number {
+  return Math.ceil(computeRemainingExactSeconds(remainingAtLastSaveSec, lastSavedAtMs, nowMs));
 }
 
 export function isFiveMinuteWarning(

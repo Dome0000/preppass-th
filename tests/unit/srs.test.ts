@@ -23,6 +23,24 @@ describe('Leitner 5-Box SRS Engine', () => {
     expect(isSrsCardDue(card, now + DAY_MS)).toBe(true);
   });
 
+  it('treats an exact nextReviewAt timestamp as due and preserves wrongCount on re-enrollment', () => {
+    const now = 1_700_000_000_000;
+    const q = { id: 'q-3', exam: 'tgat3', topic: 'SJT', subtopic: 'design-thinking' };
+    const first = enrollOrFailSrsCard(undefined, q, now);
+    expect(isSrsCardDue(first, first.nextReviewAt)).toBe(true);
+
+    const remembered = reviewSrsCard(first, true, now + DAY_MS);
+    expect(remembered.box).toBe(2);
+    const failed = reviewSrsCard(remembered, false, now + 2 * DAY_MS);
+    expect(failed.box).toBe(1);
+    expect(failed.wrongCount).toBe(2);
+
+    const reenrolled = enrollOrFailSrsCard(failed, q, now + 3 * DAY_MS);
+    expect(reenrolled.box).toBe(1);
+    expect(reenrolled.wrongCount).toBe(3);
+    expect(reenrolled.correctStreak).toBe(0);
+  });
+
   it('promotes remembered cards up to Box 5 and resets failed cards to Box 1', () => {
     const t0 = 1_700_000_000_000;
     let card = enrollOrFailSrsCard(

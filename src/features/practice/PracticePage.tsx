@@ -19,7 +19,9 @@ export default function PracticePage(): React.ReactElement {
   const updateSettings = useAppStore((s) => s.updateSettings);
   const pushToast = useAppStore((s) => s.pushToast);
 
-  const [exam, setExam] = React.useState<ExamId>((searchParams.get('exam') as ExamId) || 'tgat1');
+  const examParam = searchParams.get('exam');
+  const initialExam = blueprints.some((bp) => bp.exam === examParam) ? examParam : 'tgat1';
+  const [exam, setExam] = React.useState<ExamId>(initialExam ?? 'tgat1');
   const [partId, setPartId] = React.useState<string>('all');
   const [sectionId, setSectionId] = React.useState<string>('all');
   const [difficulty, setDifficulty] = React.useState<string>('all');
@@ -41,18 +43,28 @@ export default function PracticePage(): React.ReactElement {
   React.useEffect(() => {
     let active = true;
     setLoading(true);
-    void Promise.all([loadExamContent(exam), db.bookmarks.toArray()]).then(([pack, bms]) => {
-      if (!active) return;
-      setPool(pack.practice);
-      setBookmarkedIds(new Set(bms.filter((b) => b.kind === 'question').map((b) => b.targetId)));
-      setPartId('all');
-      setSectionId('all');
-      setLoading(false);
-    });
+    void Promise.all([loadExamContent(exam), db.bookmarks.toArray()])
+      .then(([pack, bms]) => {
+        if (!active) return;
+        setPool(pack.practice);
+        setBookmarkedIds(new Set(bms.filter((b) => b.kind === 'question').map((b) => b.targetId)));
+        setPartId('all');
+        setSectionId('all');
+        setLoading(false);
+      })
+      .catch(() => {
+        if (!active) return;
+        setPool([]);
+        setLoading(false);
+      });
     return () => {
       active = false;
     };
   }, [exam]);
+
+  React.useEffect(() => {
+    if (activeSet) window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  }, [activeSet, currentIndex]);
 
   // Optional per-question timer
   React.useEffect(() => {
@@ -215,6 +227,9 @@ export default function PracticePage(): React.ReactElement {
             <Button
               variant={isBookmarked ? 'secondary' : 'outline'}
               size="sm"
+              className="min-w-[44px]"
+              aria-label={isBookmarked ? STRINGS.common.bookmarked : STRINGS.common.bookmark}
+              aria-pressed={isBookmarked}
               onClick={() => void handleToggleBookmark(currentQ)}
             >
               <Bookmark className={`h-4 w-4 ${isBookmarked ? 'fill-current' : ''}`} />
@@ -225,7 +240,18 @@ export default function PracticePage(): React.ReactElement {
           </div>
         </div>
 
-        <ProgressBar value={currentIndex + 1} max={activeSet.length} />
+        <ProgressBar
+          value={currentIndex + 1}
+          max={activeSet.length}
+          label={`${STRINGS.practice.title} ${currentIndex + 1}/${activeSet.length}`}
+        />
+        <div className="sr-only" aria-live="polite" role="status">
+          {STRINGS.a11y.questionChanged(
+            currentIndex + 1,
+            activeSet.length,
+            STRINGS.common.questionTypes[currentQ.type],
+          )}
+        </div>
 
         <Card>
           <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -354,7 +380,7 @@ export default function PracticePage(): React.ReactElement {
         </div>
 
         <div className="flex flex-col justify-between gap-3 border-t border-border pt-4 sm:flex-row sm:items-center">
-          <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-ink">
+          <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 text-sm text-ink">
             <input
               type="checkbox"
               checked={settings.showPracticeTimer}

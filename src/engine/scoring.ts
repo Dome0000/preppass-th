@@ -68,6 +68,9 @@ export function scoreQuestion(
         return { earned: 0, possible: question.maxWeight, isFullCredit: false };
       }
       const correctSet = new Set(question.correctChoiceIds);
+      if (correctSet.size === 0 || question.choices.length === 0) {
+        return { earned: 0, possible: question.maxWeight, isFullCredit: false };
+      }
       const uniqueSelected = Array.from(new Set(answer.choiceIds));
       let correctSelected = 0;
       let wrongSelected = 0;
@@ -154,22 +157,65 @@ export function isQuestionAnswered(
   }
 }
 
+export function countQuestionItems(question: Question): number {
+  if (question.type === 'passage-group') return question.subQuestions.length;
+  return 1;
+}
+
+/** Number of blueprint items inside a question that have a submitted answer. */
+export function countAnsweredItems(question: Question, answer: QuestionAnswer | undefined): number {
+  if (question.type === 'passage-group') {
+    const subAnswers = answer?.kind === 'passage' ? answer.subAnswers : {};
+    return question.subQuestions.filter((sub) => Boolean(subAnswers[sub.id])).length;
+  }
+  return isQuestionAnswered(question, answer) ? countQuestionItems(question) : 0;
+}
+
+/** Number of blueprint items inside a question that remain blank. */
+export function countUnansweredItems(
+  question: Question,
+  answer: QuestionAnswer | undefined,
+): number {
+  if (question.type === 'passage-group') {
+    const subAnswers = answer?.kind === 'passage' ? answer.subAnswers : {};
+    return question.subQuestions.filter((sub) => !subAnswers[sub.id]).length;
+  }
+  return isQuestionAnswered(question, answer) ? 0 : countQuestionItems(question);
+}
+
+function isSubQuestionFullCredit(
+  sub: Extract<Question, { type: 'passage-group' }>['subQuestions'][number],
+  selected: string | undefined,
+): boolean {
+  if (!selected) return false;
+  if (sub.weights) {
+    const maxW = sub.maxWeight ?? Math.max(...Object.values(sub.weights), 0);
+    return maxW > 0 && (sub.weights[selected] ?? 0) >= maxW - 1e-6;
+  }
+  return selected === sub.answer;
+}
+
 export function scoreExamSession(
   session: ExamSessionRecord,
   questions: Question[],
   blueprintOverride?: ExamBlueprint,
 ): ScoreSummary {
-  const blueprint = blueprintOverride ?? getBlueprint(session.exam);
-  const wrongCodePenaltyRatio = blueprint?.linkageScoring?.wrongCodePenaltyRatio ?? 0.25;
+  const isCombined = session.mode === 'combined-mock';
+  const primaryBlueprint = isCombined
+    ? undefined
+    : (blueprintOverride ?? getBlueprint(session.exam));
+  const wrongCodePenaltyRatio = primaryBlueprint?.linkageScoring?.wrongCodePenaltyRatio ?? 0.25;
 
   let rawEarned = 0;
   let rawPossible = 0;
   let answeredCount = 0;
+  let totalItemCount = 0;
 
   const itemScores: Record<string, ItemScoreResult> = {};
   const sectionMap = new Map<
     string,
     {
+      sectionId: string;
       titleTh: string;
       earned: number;
       possible: number;
@@ -182,30 +228,60 @@ export function scoreExamSession(
     string,
     { topic: string; subtopic: string; earned: number; possible: number; count: number }
   >();
+  const partMap = new Map<
+    string,
+    { exam: string; partId: string; earned: number; possible: number }
+  >();
 
   const sectionTitleLookup = new Map<string, string>();
-  if (blueprint) {
-    for (const part of blueprint.parts) {
+  const blueprintCache = new Map<string, ExamBlueprint | undefined>();
+  const registerBlueprint = (examId: string, bp: ExamBlueprint | undefined) => {
+    blueprintCache.set(examId, bp);
+    if (!bp) return;
+    for (const part of bp.parts) {
       for (const sec of part.sections) {
-        sectionTitleLookup.set(sec.id, sec.titleTh);
+        sectionTitleLookup.set(`${examId}:${sec.id}`, sec.titleTh);
       }
+    }
+  };
+
+  if (primaryBlueprint) {
+    registerBlueprint(primaryBlueprint.exam, primaryBlueprint);
+  }
+  for (const q of questions) {
+    if (!blueprintCache.has(q.exam)) {
+      registerBlueprint(q.exam, getBlueprint(q.exam));
     }
   }
 
   for (const q of questions) {
+    const qBp = blueprintCache.get(q.exam);
+    const qPenalty = qBp?.linkageScoring?.wrongCodePenaltyRatio ?? wrongCodePenaltyRatio;
     const ans = session.answers[q.id];
-    if (isQuestionAnswered(q, ans)) {
-      answeredCount += 1;
-    }
-    const itemResult = scoreQuestion(q, ans, { wrongCodePenaltyRatio });
+    const itemCount = countQuestionItems(q);
+    totalItemCount += itemCount;
+    answeredCount += countAnsweredItems(q, ans);
+    const itemResult = scoreQuestion(q, ans, { wrongCodePenaltyRatio: qPenalty });
     itemScores[q.id] = itemResult;
     rawEarned += itemResult.earned;
     rawPossible += itemResult.possible;
 
+    const partKey = `${q.exam}::${q.part}`;
+    const partEntry = partMap.get(partKey) ?? {
+      exam: q.exam,
+      partId: q.part,
+      earned: 0,
+      possible: 0,
+    };
+    partEntry.earned += itemResult.earned;
+    partEntry.possible += itemResult.possible;
+    partMap.set(partKey, partEntry);
+
     const elapsedMs = session.perItemMs[q.id] ?? 0;
     const secKey = `${q.exam}:${q.section}`;
     const secEntry = sectionMap.get(secKey) ?? {
-      titleTh: sectionTitleLookup.get(q.section) ?? q.section,
+      sectionId: q.section,
+      titleTh: sectionTitleLookup.get(secKey) ?? q.section,
       earned: 0,
       possible: 0,
       correctCount: 0,
@@ -214,8 +290,15 @@ export function scoreExamSession(
     };
     secEntry.earned += itemResult.earned;
     secEntry.possible += itemResult.possible;
-    secEntry.correctCount += itemResult.isFullCredit ? 1 : 0;
-    secEntry.totalCount += 1;
+    if (q.type === 'passage-group') {
+      const subAnswers = ans?.kind === 'passage' ? ans.subAnswers : {};
+      secEntry.correctCount += q.subQuestions.filter((sub) =>
+        isSubQuestionFullCredit(sub, subAnswers[sub.id]),
+      ).length;
+    } else {
+      secEntry.correctCount += itemResult.isFullCredit ? 1 : 0;
+    }
+    secEntry.totalCount += itemCount;
     secEntry.totalMs += elapsedMs;
     sectionMap.set(secKey, secEntry);
 
@@ -229,32 +312,94 @@ export function scoreExamSession(
     };
     topicEntry.earned += itemResult.earned;
     topicEntry.possible += itemResult.possible;
-    topicEntry.count += 1;
+    topicEntry.count += itemCount;
     topicMap.set(topicKey, topicEntry);
   }
 
-  const ratio = rawPossible > 0 ? rawEarned / rawPossible : 0;
+  // Compute properly weighted official score & ratio:
+  // - combined-mock: sum each exam's part.maxScore-weighted score (e.g. TGAT1 100 + TGAT2 100 + TGAT3 100 = 300)
+  // - mock: weight each part present by its blueprint part.maxScore (e.g. TPAT1 100 + 100 + 100 = 300)
+  // - custom-mock: weight each question equally (mean of earned/possible) so mixed weights don't skew
+  let officialScore = 0;
+  let officialMaxScore = 100;
+  let ratio = rawPossible > 0 ? rawEarned / rawPossible : 0;
+
+  if (isCombined) {
+    let totalWeightedEarned = 0;
+    let totalWeightedMax = 0;
+    const examsPresent = new Set(questions.map((q) => q.exam));
+    for (const examId of examsPresent) {
+      const bp = blueprintCache.get(examId);
+      if (bp) {
+        for (const p of bp.parts) {
+          const entry = partMap.get(`${examId}::${p.id}`);
+          if (entry && entry.possible > 0) {
+            totalWeightedEarned += (entry.earned / entry.possible) * p.maxScore;
+            totalWeightedMax += p.maxScore;
+          }
+        }
+      } else {
+        const examQs = questions.filter((q) => q.exam === examId);
+        const eEarned = examQs.reduce((s, q) => s + (itemScores[q.id]?.earned ?? 0), 0);
+        const ePoss = examQs.reduce((s, q) => s + (itemScores[q.id]?.possible ?? 0), 0);
+        if (ePoss > 0) {
+          totalWeightedEarned += (eEarned / ePoss) * 100;
+          totalWeightedMax += 100;
+        }
+      }
+    }
+    officialMaxScore = totalWeightedMax > 0 ? totalWeightedMax : 300;
+    ratio = totalWeightedMax > 0 ? totalWeightedEarned / totalWeightedMax : 0;
+    officialScore = Number(totalWeightedEarned.toFixed(2));
+  } else if (session.mode === 'custom-mock' && questions.length > 0) {
+    const sumNorm = questions.reduce((s, q) => {
+      const r = itemScores[q.id];
+      return s + (r && r.possible > 0 ? r.earned / r.possible : 0);
+    }, 0);
+    ratio = sumNorm / questions.length;
+    officialMaxScore = primaryBlueprint?.maxScore ?? 100;
+    officialScore = Number((ratio * officialMaxScore).toFixed(2));
+  } else if (primaryBlueprint) {
+    if (session.partId) {
+      const part = primaryBlueprint.parts.find((p) => p.id === session.partId);
+      officialMaxScore = part?.maxScore ?? 100;
+      officialScore = Number((ratio * officialMaxScore).toFixed(2));
+    } else {
+      let weightedEarned = 0;
+      let weightedMax = 0;
+      for (const p of primaryBlueprint.parts) {
+        const entry = partMap.get(`${primaryBlueprint.exam}::${p.id}`);
+        if (entry && entry.possible > 0) {
+          weightedEarned += (entry.earned / entry.possible) * p.maxScore;
+          weightedMax += p.maxScore;
+        }
+      }
+      if (weightedMax > 0) {
+        officialMaxScore = weightedMax;
+        ratio = weightedEarned / weightedMax;
+        officialScore = Number(weightedEarned.toFixed(2));
+      } else {
+        officialMaxScore = primaryBlueprint.maxScore;
+        officialScore = Number((ratio * officialMaxScore).toFixed(2));
+      }
+    }
+  } else {
+    officialScore = Number((ratio * officialMaxScore).toFixed(2));
+  }
+
   const scaled100 = Number((ratio * 100).toFixed(2));
 
-  // Official max score (e.g. 300 for full TPAT1, 100 for single part or other exams)
-  let officialMaxScore = 100;
-  if (blueprint) {
-    if (session.partId) {
-      const part = blueprint.parts.find((p) => p.id === session.partId);
-      officialMaxScore = part?.maxScore ?? 100;
-    } else {
-      officialMaxScore = blueprint.maxScore;
-    }
-  }
-  const officialScore = Number((ratio * officialMaxScore).toFixed(2));
-
   let weightedQuotaScore: ScoreSummary['weightedQuotaScore'];
-  if (blueprint?.officialScaleWeight) {
-    const quotaMax = session.partId
-      ? blueprint.officialScaleWeight.maxWeightedScore / blueprint.parts.length
-      : blueprint.officialScaleWeight.maxWeightedScore;
+  if (primaryBlueprint?.officialScaleWeight) {
+    const activePart = session.partId
+      ? primaryBlueprint.parts.find((p) => p.id === session.partId)
+      : undefined;
+    const partRatio = activePart
+      ? activePart.maxScore / primaryBlueprint.maxScore
+      : officialMaxScore / primaryBlueprint.maxScore;
+    const quotaMax = primaryBlueprint.officialScaleWeight.maxWeightedScore * partRatio;
     weightedQuotaScore = {
-      labelTh: blueprint.officialScaleWeight.labelTh,
+      labelTh: primaryBlueprint.officialScaleWeight.labelTh,
       score: Number((ratio * quotaMax).toFixed(2)),
       maxScore: Number(quotaMax.toFixed(2)),
     };
@@ -262,7 +407,7 @@ export function scoreExamSession(
 
   // Estimated T-Score & percentile from historical TCAS benchmarks
   let estimatedTScore: ScoreSummary['estimatedTScore'];
-  const benchmarkKey = session.mode === 'combined-mock' ? 'tgat-combined' : session.exam;
+  const benchmarkKey = isCombined ? 'tgat-combined' : session.exam;
   const benchmark = BENCHMARKS[benchmarkKey];
   if (benchmark) {
     const partBench = session.partId ? benchmark.parts?.[session.partId] : undefined;
@@ -286,21 +431,19 @@ export function scoreExamSession(
   const totalElapsedSec =
     totalElapsedMs > 0 ? Math.round(totalElapsedMs / 1000) : fallbackElapsedSec;
   const avgSecondsPerItem =
-    questions.length > 0 ? Number((totalElapsedSec / questions.length).toFixed(1)) : 0;
+    totalItemCount > 0 ? Number((totalElapsedSec / totalItemCount).toFixed(1)) : 0;
 
-  const sectionBreakdown: SectionScoreBreakdown[] = Array.from(sectionMap.entries()).map(
-    ([key, val]) => ({
-      sectionId: key.split(':')[1] ?? key,
-      sectionTitleTh: val.titleTh,
-      earned: Number(val.earned.toFixed(2)),
-      possible: Number(val.possible.toFixed(2)),
-      scaled100: val.possible > 0 ? Number(((val.earned / val.possible) * 100).toFixed(1)) : 0,
-      correctCount: val.correctCount,
-      totalCount: val.totalCount,
-      avgSecondsPerItem:
-        val.totalCount > 0 ? Number((val.totalMs / 1000 / val.totalCount).toFixed(1)) : 0,
-    }),
-  );
+  const sectionBreakdown: SectionScoreBreakdown[] = Array.from(sectionMap.values()).map((val) => ({
+    sectionId: val.sectionId,
+    sectionTitleTh: val.titleTh,
+    earned: Number(val.earned.toFixed(2)),
+    possible: Number(val.possible.toFixed(2)),
+    scaled100: val.possible > 0 ? Number(((val.earned / val.possible) * 100).toFixed(1)) : 0,
+    correctCount: val.correctCount,
+    totalCount: val.totalCount,
+    avgSecondsPerItem:
+      val.totalCount > 0 ? Number((val.totalMs / 1000 / val.totalCount).toFixed(1)) : 0,
+  }));
 
   const topicBreakdown: TopicScoreBreakdown[] = Array.from(topicMap.values()).map((val) => ({
     topic: val.topic,
@@ -322,7 +465,7 @@ export function scoreExamSession(
     totalElapsedSec,
     avgSecondsPerItem,
     answeredCount,
-    totalQuestions: questions.length,
+    totalQuestions: totalItemCount,
     sectionBreakdown,
     topicBreakdown,
     itemScores,

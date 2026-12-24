@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { getBlueprint } from '@/data/registry';
-import { scoreExamSession, scoreLinkageStatement, scoreQuestion } from '@/engine/scoring';
+import {
+  countAnsweredItems,
+  countQuestionItems,
+  countUnansweredItems,
+  scoreExamSession,
+  scoreLinkageStatement,
+  scoreQuestion,
+} from '@/engine/scoring';
 import type {
   ExamSessionRecord,
+  FigureMcqQuestion,
   LinkageQuestion,
   McqQuestion,
   PassageGroupQuestion,
@@ -301,5 +309,251 @@ describe('Scoring Engine', () => {
     expect(summary.weightedQuotaScore?.maxScore).toBe(10);
     expect(summary.estimatedTScore?.tScore).toBeGreaterThan(50);
     expect(summary.estimatedTScore?.percentile).toBeGreaterThan(50);
+  });
+
+  it('scores figure-mcq accurately', () => {
+    const figQ: FigureMcqQuestion = {
+      ...sampleMcq,
+      id: 'test-fig-1',
+      exam: 'tgat2',
+      part: 'critical-thinking',
+      section: 'spatial',
+      type: 'figure-mcq',
+      figureSvg: '<svg viewBox="0 0 10 10"><rect width="10" height="10"/></svg>',
+      figureAltTh: 'รูปสี่เหลี่ยม',
+    };
+    expect(scoreQuestion(figQ, { kind: 'single', choiceId: 'A' })).toEqual({
+      earned: 1,
+      possible: 1,
+      isFullCredit: true,
+    });
+    expect(scoreQuestion(figQ, { kind: 'single', choiceId: 'C' })).toEqual({
+      earned: 0,
+      possible: 1,
+      isFullCredit: false,
+    });
+  });
+
+  it('weights TPAT1 full mock parts equally (100/100/100 = 300) regardless of raw point counts', () => {
+    const bp = getBlueprint('tpat1')!;
+    const p1: McqQuestion = {
+      ...sampleMcq,
+      id: 't1-p1',
+      exam: 'tpat1',
+      part: 'part1-reasoning',
+      section: 'iq-numerical-logic',
+    };
+    const p2: WeightedSjtQuestion = {
+      ...sampleWeightedSingle,
+      id: 't1-p2',
+      exam: 'tpat1',
+      part: 'part2-ethics',
+      section: 'medical-ethics',
+      weights: { A: 4, B: 2, C: 1, D: 0 },
+      maxWeight: 4,
+    };
+    const p3: LinkageQuestion = { ...sampleLinkage, id: 't1-p3' };
+
+    const sessionBase: ExamSessionRecord = {
+      id: 'sess-tpat1-full',
+      exam: 'tpat1',
+      titleTh: 'TPAT1 Full Mock',
+      mode: 'mock',
+      status: 'completed',
+      questionIds: [p1.id, p2.id, p3.id],
+      currentIndex: 0,
+      answers: {},
+      flaggedIds: [],
+      timeLimitSec: 11700,
+      remainingSec: 1000,
+      startedAt: 0,
+      lastSavedAt: 1000,
+      completedAt: 1000,
+      perItemMs: {},
+    };
+
+    // Only Part 1 right -> exactly 100 / 300 (33.33%), NOT 1/9
+    const onlyP1 = scoreExamSession(
+      { ...sessionBase, answers: { [p1.id]: { kind: 'single', choiceId: 'A' } } },
+      [p1, p2, p3],
+      bp,
+    );
+    expect(onlyP1.officialMaxScore).toBe(300);
+    expect(onlyP1.officialScore).toBe(100);
+    expect(onlyP1.scaled100).toBe(33.33);
+    expect(onlyP1.weightedQuotaScore?.score).toBe(10);
+    expect(onlyP1.weightedQuotaScore?.maxScore).toBe(30);
+
+    // Only Part 2 right (maxWeight=4) -> exactly 100 / 300 (33.33%)
+    const onlyP2 = scoreExamSession(
+      { ...sessionBase, answers: { [p2.id]: { kind: 'single', choiceId: 'A' } } },
+      [p1, p2, p3],
+      bp,
+    );
+    expect(onlyP2.officialScore).toBe(100);
+    expect(onlyP2.scaled100).toBe(33.33);
+
+    // Only Part 3 right (4 statements) -> exactly 100 / 300 (33.33%)
+    const onlyP3 = scoreExamSession(
+      { ...sessionBase, answers: { [p3.id]: { kind: 'linkage', links: p3.answerKey } } },
+      [p1, p2, p3],
+      bp,
+    );
+    expect(onlyP3.officialScore).toBe(100);
+    expect(onlyP3.scaled100).toBe(33.33);
+  });
+
+  it('scores combined TGAT mock out of 300 with equal 100-pt exam weighting and Thai section titles', () => {
+    const q1: McqQuestion = {
+      ...sampleMcq,
+      id: 'c-t1',
+      exam: 'tgat1',
+      part: 'speaking',
+      section: 'question-response',
+    };
+    const q2: McqQuestion = {
+      ...sampleMcq,
+      id: 'c-t2-a',
+      exam: 'tgat2',
+      part: 'critical-thinking',
+      section: 'verbal',
+    };
+    const q2b: McqQuestion = {
+      ...sampleMcq,
+      id: 'c-t2-b',
+      exam: 'tgat2',
+      part: 'critical-thinking',
+      section: 'numerical',
+    };
+    const q3: WeightedSjtQuestion = {
+      ...sampleWeightedSingle,
+      id: 'c-t3',
+      exam: 'tgat3',
+      part: 'workforce-competencies',
+      section: 'value-innovation',
+    };
+
+    const session: ExamSessionRecord = {
+      id: 'tgat-comb-1',
+      exam: 'tgat1',
+      titleTh: 'TGAT รวม 3 พาร์ต',
+      mode: 'combined-mock',
+      status: 'completed',
+      questionIds: [q1.id, q2.id, q2b.id, q3.id],
+      currentIndex: 0,
+      answers: {
+        // TGAT1 speaking (50 pts max) = 100% -> 50
+        [q1.id]: { kind: 'single', choiceId: 'A' },
+        // TGAT2 (100 pts max) = 0% -> 0
+        // TGAT3 (100 pts max) = 0% -> 0
+      },
+      flaggedIds: [],
+      timeLimitSec: 10800,
+      remainingSec: 0,
+      startedAt: 0,
+      lastSavedAt: 1000,
+      completedAt: 1000,
+      perItemMs: {},
+    };
+
+    const summary = scoreExamSession(session, [q1, q2, q2b, q3]);
+    expect(summary.officialMaxScore).toBe(250); // speaking 50 + tgat2 100 + tgat3 100
+    expect(summary.officialScore).toBe(50);
+    expect(summary.scaled100).toBe(20);
+    // Section titles must be resolved from TGAT2 and TGAT3 blueprints (not raw slugs)
+    const verbal = summary.sectionBreakdown.find((s) => s.sectionId === 'verbal');
+    const innov = summary.sectionBreakdown.find((s) => s.sectionId === 'value-innovation');
+    expect(verbal?.sectionTitleTh).toBe('ความสามารถทางภาษา');
+    expect(innov?.sectionTitleTh).toBe('การสร้างคุณค่าและนวัตกรรม');
+  });
+
+  it('weights custom-mock items equally even when mixing different maxWeights', () => {
+    const bp = getBlueprint('tpat1')!;
+    const mcq: McqQuestion = {
+      ...sampleMcq,
+      id: 'cust-mcq',
+      exam: 'tpat1',
+      part: 'part1-reasoning',
+      section: 'iq-numerical-logic',
+    };
+    const sjt: WeightedSjtQuestion = {
+      ...sampleWeightedSingle,
+      id: 'cust-sjt',
+      exam: 'tpat1',
+      part: 'part2-ethics',
+      section: 'medical-ethics',
+      weights: { A: 4, B: 2, C: 1, D: 0 },
+      maxWeight: 4,
+    };
+    const session: ExamSessionRecord = {
+      id: 'sess-cust-1',
+      exam: 'tpat1',
+      titleTh: 'Custom TPAT1',
+      mode: 'custom-mock',
+      status: 'completed',
+      questionIds: [mcq.id, sjt.id],
+      currentIndex: 0,
+      answers: { [mcq.id]: { kind: 'single', choiceId: 'A' } },
+      flaggedIds: [],
+      timeLimitSec: 600,
+      remainingSec: 300,
+      startedAt: 0,
+      lastSavedAt: 1000,
+      completedAt: 1000,
+      perItemMs: {},
+    };
+    const summary = scoreExamSession(session, [mcq, sjt], bp);
+    expect(summary.scaled100).toBe(50);
+    expect(summary.officialScore).toBe(150);
+  });
+
+  it('does not produce NaN for multiSelect weighted-sjt with empty correctChoiceIds', () => {
+    const emptyMulti: WeightedSjtQuestion = {
+      ...sampleWeightedSingle,
+      id: 'empty-multi-1',
+      multiSelect: true,
+      correctChoiceIds: [],
+    };
+    const res = scoreQuestion(emptyMulti, { kind: 'multi', choiceIds: ['A'] });
+    expect(Number.isNaN(res.earned)).toBe(false);
+    expect(res.earned).toBe(0);
+    expect(res.isFullCredit).toBe(false);
+  });
+
+  it('counts grouped passage subquestions and unanswered items as blueprint items', () => {
+    const session: ExamSessionRecord = {
+      id: 'sess-items-1',
+      exam: 'tgat1',
+      titleTh: 'TGAT1 Items',
+      mode: 'mock',
+      status: 'completed',
+      questionIds: [samplePassage.id],
+      currentIndex: 0,
+      answers: {
+        [samplePassage.id]: { kind: 'passage', subAnswers: { 'sub-1': 'B' } },
+      },
+      flaggedIds: [],
+      timeLimitSec: 3600,
+      remainingSec: 3540,
+      startedAt: 0,
+      lastSavedAt: 60_000,
+      completedAt: 60_000,
+      perItemMs: { [samplePassage.id]: 60_000 },
+    };
+
+    const summary = scoreExamSession(session, [samplePassage], getBlueprint('tgat1')!);
+    // Two blueprint items (sub-questions) even though there is one question object
+    expect(summary.totalQuestions).toBe(2);
+    expect(summary.answeredCount).toBe(1);
+    expect(summary.sectionBreakdown[0].totalCount).toBe(2);
+    expect(summary.sectionBreakdown[0].correctCount).toBe(1);
+    expect(summary.sectionBreakdown[0].avgSecondsPerItem).toBe(30);
+    expect(summary.topicBreakdown[0].count).toBe(2);
+
+    expect(countQuestionItems(samplePassage)).toBe(2);
+    const partialAnswer = { kind: 'passage' as const, subAnswers: { 'sub-1': 'B' } };
+    expect(countAnsweredItems(samplePassage, partialAnswer)).toBe(1);
+    expect(countUnansweredItems(samplePassage, partialAnswer)).toBe(1);
+    expect(countUnansweredItems(samplePassage, undefined)).toBe(2);
   });
 });

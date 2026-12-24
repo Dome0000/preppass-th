@@ -8,13 +8,23 @@
       content="PrepPass TH — แอปเตรียมสอบ TCAS (TGAT1-3, TPAT1 กสพท, TPAT5) พร้อมบทเรียน ฝึกทำแยกบท และข้อสอบจำลองเสมือนจริง ฟรี ใช้งานออฟไลน์ได้"
     />
     <meta name="theme-color" content="#4338CA" />
+    <script>
+      (function () {
+        try {
+          var theme = localStorage.getItem('preppass-theme');
+          var fontSize = localStorage.getItem('preppass-font-size');
+          var prefersDark =
+            window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (theme === 'dark' || ((!theme || theme === 'system') && prefersDark)) {
+            document.documentElement.classList.add('dark');
+          }
+          if (fontSize === 'sm' || fontSize === 'md' || fontSize === 'lg') {
+            document.documentElement.setAttribute('data-font-size', fontSize);
+          }
+        } catch (e) {}
+      })();
+    </script>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Sarabun:wght@400;500;600&display=swap"
-      rel="stylesheet"
-    />
     <title>PrepPass TH — เตรียมสอบ TCAS TGAT / TPAT</title>
     <script>
       (function (l) {
@@ -26,11 +36,7 @@
               return s.replace(/~and~/g, '&');
             })
             .join('?');
-          window.history.replaceState(
-            null,
-            '',
-            l.pathname.slice(0, -1) + decoded + l.hash,
-          );
+          window.history.replaceState(null, '', l.pathname.slice(0, -1) + decoded + l.hash);
         }
       })(window.location);
     </script>

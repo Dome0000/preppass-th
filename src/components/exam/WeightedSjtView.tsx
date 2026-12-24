@@ -13,6 +13,7 @@ export function WeightedSjtView({
   disabled,
   onChange,
   showShortcutHints,
+  groupLabel,
 }: {
   question: WeightedSjtQuestion;
   answer?: QuestionAnswer;
@@ -20,10 +21,20 @@ export function WeightedSjtView({
   disabled?: boolean;
   onChange: (answer: QuestionAnswer) => void;
   showShortcutHints?: boolean;
+  groupLabel?: string;
 }): React.ReactElement {
   const isMulti = Boolean(question.multiSelect);
   const selectedSingle = answer?.kind === 'single' ? answer.choiceId : undefined;
   const selectedMulti = answer?.kind === 'multi' ? answer.choiceIds : [];
+  const multiCorrectCount = question.correctChoiceIds?.length ?? 0;
+  const perCorrectPoints =
+    isMulti && multiCorrectCount > 0
+      ? Number((question.maxWeight / multiCorrectCount).toFixed(2))
+      : 0;
+  const perWrongPenalty =
+    isMulti && question.choices.length > 0
+      ? Number((question.maxWeight / question.choices.length).toFixed(2))
+      : 0;
 
   const handleClick = (choiceId: string) => {
     if (disabled) return;
@@ -44,9 +55,20 @@ export function WeightedSjtView({
         <RichText text={question.stem} />
       </div>
 
-      {isMulti ? <Badge variant="brand">{STRINGS.practice.multiSelectHint}</Badge> : null}
+      {isMulti ? (
+        <Badge variant="brand">
+          {STRINGS.practice.multiSelectHint}
+          {multiCorrectCount > 0
+            ? ` (${STRINGS.practice.multiSelectPerCorrect} +${perCorrectPoints} / ${STRINGS.practice.multiSelectPerWrong} -${perWrongPenalty})`
+            : ''}
+        </Badge>
+      ) : null}
 
-      <div className="space-y-2.5" role={isMulti ? 'group' : 'radiogroup'}>
+      <div
+        className="space-y-2.5"
+        role={isMulti ? 'group' : 'radiogroup'}
+        aria-label={groupLabel ?? STRINGS.a11y.choicesGroup}
+      >
         {question.choices.map((choice, index) => {
           const isSelected = isMulti
             ? selectedMulti.includes(choice.id)
@@ -62,8 +84,7 @@ export function WeightedSjtView({
               key={choice.id}
               type="button"
               disabled={disabled}
-              aria-pressed={isMulti ? isSelected : undefined}
-              aria-checked={!isMulti ? isSelected : undefined}
+              aria-checked={isSelected}
               role={isMulti ? 'checkbox' : 'radio'}
               onClick={() => handleClick(choice.id)}
               className={cn(
@@ -99,7 +120,7 @@ export function WeightedSjtView({
                     className={cn(
                       'mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border text-xs font-bold',
                       isSelected
-                        ? 'border-brand bg-brand text-white'
+                        ? 'border-brand-solid bg-brand-solid text-white'
                         : 'border-border bg-surface-muted text-ink-muted',
                     )}
                   >
@@ -112,7 +133,7 @@ export function WeightedSjtView({
                 </div>
 
                 {showShortcutHints && !showFeedback ? (
-                  <kbd className="hidden rounded border border-border bg-surface-muted px-1.5 py-0.5 text-[10px] font-medium text-ink-muted sm:inline-block">
+                  <kbd className="hidden rounded border border-border bg-surface-muted px-1.5 py-0.5 text-xs font-medium text-ink-muted sm:inline-block">
                     {index + 1}
                   </kbd>
                 ) : null}
@@ -129,7 +150,7 @@ export function WeightedSjtView({
                       {STRINGS.practice.bestAnswerBadge}
                     </Badge>
                   ) : null}
-                  {isMultiCorrect ? <Badge variant="success">+0.25</Badge> : null}
+                  {isMultiCorrect ? <Badge variant="success">+{perCorrectPoints}</Badge> : null}
                   <div className="h-1.5 w-24 overflow-hidden rounded-full bg-surface-muted">
                     <div
                       className={cn(
