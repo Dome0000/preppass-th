@@ -43,13 +43,18 @@ test.describe('PrepPass TH Core E2E Flows', () => {
     await expect(page.getByText('เฉลยและคำอธิบายละเอียด').first()).toBeVisible();
   });
 
-  test('auto-submits mock when time expires', async ({ page }) => {
+  test('auto-submits mock when time expires', async ({ page, context }) => {
     await page.goto('/mock');
     await page.getByRole('button', { name: 'เริ่มสอบชุดนี้' }).first().click();
     await expect(page).toHaveURL(/\/mock\/run\/sess-/);
+    const runUrl = page.url();
 
-    // Backdate lastSavedAt in IndexedDB so timer is expired on reload
-    await page.evaluate(async () => {
+    // Close the runner without firing its beforeunload autosave, then backdate the
+    // persisted session from a fresh tab so the resumed attempt is already expired.
+    await page.close({ runBeforeUnload: false });
+    const resumer = await context.newPage();
+    await resumer.goto('/mock');
+    await resumer.evaluate(async () => {
       await new Promise<void>((resolve, reject) => {
         const req = indexedDB.open('PrepPassTH_DB');
         req.onerror = () => reject(req.error);
@@ -60,6 +65,7 @@ test.describe('PrepPass TH Core E2E Flows', () => {
           const getAll = store.getAll();
           getAll.onsuccess = () => {
             for (const s of getAll.result) {
+              if (s.status !== 'in_progress') continue;
               s.remainingSec = 1;
               s.lastSavedAt = Date.now() - 60_000;
               store.put(s);
@@ -71,9 +77,9 @@ test.describe('PrepPass TH Core E2E Flows', () => {
       });
     });
 
-    await page.reload();
-    await expect(page).toHaveURL(/\/results\/sess-/, { timeout: 10_000 });
-    await expect(page.getByTestId('result-scaled-score')).toBeVisible();
+    await resumer.goto(runUrl);
+    await expect(resumer).toHaveURL(/\/results\/sess-/, { timeout: 10_000 });
+    await expect(resumer.getByTestId('result-scaled-score')).toBeVisible();
   });
 
   test('has zero horizontal overflow at 320px width across core pages', async ({ page }) => {
