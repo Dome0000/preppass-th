@@ -1,2 +1,4 @@
 User-agent: *
 Allow: /
+
+Sitemap: https://dome0000.github.io/preppass-th/sitemap.xml

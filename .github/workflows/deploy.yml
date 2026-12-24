@@ -24,10 +24,16 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test
       - run: npm run validate:content
       - run: npm run build
         env:
           VITE_BASE_PATH: /preppass-th/
+      - name: Check initial JS gzip size (< 200 KB)
+        run: node scripts/check-bundle.mjs
+      - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
