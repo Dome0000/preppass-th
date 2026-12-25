@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "license": "MIT",
-  "description": "PrepPass TH — แอปเตรียมสอบ TCAS (TGAT / TPAT) พร้อมบทเรียน ฝึกทำแยกบท และสอบจำลองเสมือนจริง",
+  "description": "PrepPass TH — แอปเตรียมสอบ TCAS (TGAT / TPAT / A-Level) ครบ 12 วิชา พร้อมบทเรียน ฝึกทำแยกบท และสอบจำลองเสมือนจริง",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",

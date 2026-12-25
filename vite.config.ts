@@ -26,10 +26,10 @@ export default defineConfig(({ mode }) => {
         ],
         manifest: {
           id: base,
-          name: 'PrepPass TH — เตรียมสอบ TCAS TGAT / TPAT',
+          name: 'PrepPass TH — เตรียมสอบ TCAS TGAT / TPAT / A-Level',
           short_name: 'PrepPass TH',
           description:
-            'แอปเตรียมสอบ TCAS (TGAT1-3, TPAT1 กสพท, TPAT5) พร้อมบทเรียน ฝึกทำแยกบท และข้อสอบจำลองออฟไลน์',
+            'แอปเตรียมสอบ TCAS ครบ 12 วิชา (TGAT1-3, TPAT1 กสพท, TPAT5 และ A-Level 7 วิชา) พร้อมบทเรียน ฝึกทำแยกบท และข้อสอบจำลองออฟไลน์',
           lang: 'th',
           dir: 'ltr',
           categories: ['education', 'productivity'],
@@ -62,8 +62,25 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+          globIgnores: ['**/assets/tgat*.js', '**/assets/tpat*.js', '**/assets/alevel-*.js'],
           navigateFallback: `${base}index.html`,
           navigateFallbackDenylist: [/^\/api/],
+          runtimeCaching: [
+            {
+              urlPattern: /\/assets\/(tgat|tpat|alevel-)[^/]+\.js$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'exam-content-packs',
+                expiration: {
+                  maxEntries: 60,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+          ],
         },
       }),
     ],

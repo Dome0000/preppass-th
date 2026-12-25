@@ -3,6 +3,7 @@
   "code": "TPAT1",
   "titleTh": "วิชาเฉพาะแพทย์ (กสพท)",
   "titleEn": "Medical Aptitude (COTMES)",
+  "category": "tpat",
   "accentToken": "rose",
   "totalItems": 101,
   "totalTimeMin": 195,

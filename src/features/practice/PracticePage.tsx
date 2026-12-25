@@ -350,11 +350,19 @@ export default function PracticePage(): React.ReactElement {
               onChange={(e) => handleExamChange(e.target.value as ExamId)}
               className="mt-1 min-h-[44px] w-full rounded-xl border border-border bg-paper px-3 text-sm text-ink"
             >
-              {blueprints.map((bp) => (
-                <option key={bp.exam} value={bp.exam}>
-                  {bp.code} — {bp.titleTh}
-                </option>
-              ))}
+              {(['tgat', 'tpat', 'alevel'] as const).map((cat) => {
+                const group = blueprints.filter((bp) => bp.category === cat);
+                if (group.length === 0) return null;
+                return (
+                  <optgroup key={cat} label={STRINGS.categories[cat]}>
+                    {group.map((bp) => (
+                      <option key={bp.exam} value={bp.exam}>
+                        {bp.code} — {bp.titleTh}
+                      </option>
+                    ))}
+                  </optgroup>
+                );
+              })}
             </select>
           </label>
 

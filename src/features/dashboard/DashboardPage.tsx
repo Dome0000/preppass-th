@@ -24,7 +24,9 @@ import { getAllBlueprints, getSubtopicTitleTh } from '@/data/registry';
 import { isSrsCardDue } from '@/engine/srs';
 import { generateStudyPlan } from '@/engine/studyPlan';
 import { computeRemainingSeconds } from '@/engine/timer';
+import { DEFAULT_PROFILE } from '@/lib/defaults';
 import type {
+  ExamCategory,
   ExamSessionRecord,
   ItemHistoryRecord,
   LessonProgressRecord,
@@ -50,6 +52,7 @@ export default function DashboardPage(): React.ReactElement {
   const [history, setHistory] = React.useState<ItemHistoryRecord[]>([]);
   const [srsCards, setSrsCards] = React.useState<SrsCardRecord[]>([]);
   const [lessonProgress, setLessonProgress] = React.useState<LessonProgressRecord[]>([]);
+  const [categoryFilter, setCategoryFilter] = React.useState<'all' | ExamCategory>('all');
 
   React.useEffect(() => {
     let active = true;
@@ -78,6 +81,26 @@ export default function DashboardPage(): React.ReactElement {
   }, []);
 
   const daysLeft = daysUntil(profile.examDate);
+  const alevelDate = profile.alevelExamDate ?? DEFAULT_PROFILE.alevelExamDate ?? '2027-03-14';
+  const alevelDaysLeft = daysUntil(alevelDate);
+  const targetCategorySet = React.useMemo(() => {
+    const cats = new Set<ExamCategory>();
+    for (const exam of profile.targetExams) {
+      const bp = blueprints.find((b) => b.exam === exam);
+      if (bp) cats.add(bp.category);
+    }
+    return cats;
+  }, [profile.targetExams, blueprints]);
+  const hasTgatTpatTarget =
+    targetCategorySet.has('tgat') || targetCategorySet.has('tpat') || targetCategorySet.size === 0;
+  const hasAlevelTarget = targetCategorySet.has('alevel');
+  const visibleBlueprints = React.useMemo(
+    () =>
+      categoryFilter === 'all'
+        ? blueprints
+        : blueprints.filter((bp) => bp.category === categoryFilter),
+    [blueprints, categoryFilter],
+  );
   const todayPrefix = getTodayIsoDate();
   const todayCount = history.filter((h) => {
     const d = new Date(h.answeredAt);
@@ -166,17 +189,65 @@ export default function DashboardPage(): React.ReactElement {
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Card className="p-4">
           <div className="flex items-center gap-2 text-xs font-medium text-ink-muted">
-            <Calendar className="h-4 w-4 text-brand" />
-            <span>{STRINGS.dashboard.countdownTitle}</span>
+            <Calendar className="h-4 w-4 shrink-0 text-brand" />
+            <span className="truncate">{STRINGS.dashboard.countdownTitle}</span>
           </div>
-          <p className="mt-2 text-2xl font-bold text-ink">
-            {daysLeft === null ? '—' : daysLeft > 0 ? `${daysLeft} ${STRINGS.common.days}` : '0'}
-          </p>
-          <p className="mt-0.5 text-xs text-ink-muted">
-            {profile.examDate
-              ? formatThaiDate(profile.examDate)
-              : STRINGS.dashboard.countdownNotSet}
-          </p>
+          {hasTgatTpatTarget && hasAlevelTarget ? (
+            <div className="mt-2 space-y-1.5">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-xs font-semibold text-ink-muted">
+                  {STRINGS.dashboard.countdownTgatLabel}
+                </span>
+                <span className="text-base font-bold text-ink">
+                  {daysLeft === null
+                    ? '—'
+                    : daysLeft > 0
+                      ? `${daysLeft} ${STRINGS.common.days}`
+                      : '0'}
+                </span>
+              </div>
+              <div className="flex items-baseline justify-between gap-2 border-t border-border pt-1.5">
+                <span className="text-xs font-semibold text-ink-muted">
+                  {STRINGS.dashboard.countdownAlevelLabel}
+                </span>
+                <span className="text-base font-bold text-brand">
+                  {alevelDaysLeft === null
+                    ? '—'
+                    : alevelDaysLeft > 0
+                      ? `${alevelDaysLeft} ${STRINGS.common.days}`
+                      : '0'}
+                </span>
+              </div>
+            </div>
+          ) : hasAlevelTarget ? (
+            <>
+              <p className="mt-2 text-2xl font-bold text-ink">
+                {alevelDaysLeft === null
+                  ? '—'
+                  : alevelDaysLeft > 0
+                    ? `${alevelDaysLeft} ${STRINGS.common.days}`
+                    : '0'}
+              </p>
+              <p className="mt-0.5 text-xs text-ink-muted">
+                {STRINGS.dashboard.countdownAlevelLabel} • {formatThaiDate(alevelDate)}
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="mt-2 text-2xl font-bold text-ink">
+                {daysLeft === null
+                  ? '—'
+                  : daysLeft > 0
+                    ? `${daysLeft} ${STRINGS.common.days}`
+                    : '0'}
+              </p>
+              <p className="mt-0.5 text-xs text-ink-muted">
+                {profile.examDate
+                  ? formatThaiDate(profile.examDate)
+                  : STRINGS.dashboard.countdownNotSet}
+              </p>
+            </>
+          )}
         </Card>
 
         <Card className="p-4">
@@ -303,18 +374,44 @@ export default function DashboardPage(): React.ReactElement {
 
       {/* Per-Exam Progress */}
       <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-ink">{STRINGS.dashboard.progressByExam}</h2>
-          <Link
-            to="/settings"
-            className="inline-flex min-h-[44px] items-center text-xs font-semibold text-brand hover:underline"
-          >
-            {STRINGS.dashboard.editTargets}
-          </Link>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-lg font-bold text-ink">{STRINGS.dashboard.progressByExam}</h2>
+            <Link
+              to="/settings"
+              className="inline-flex min-h-[44px] items-center text-xs font-semibold text-brand hover:underline sm:hidden"
+            >
+              {STRINGS.dashboard.editTargets}
+            </Link>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {(['all', 'tgat', 'tpat', 'alevel'] as const).map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                aria-pressed={categoryFilter === cat}
+                onClick={() => setCategoryFilter(cat)}
+                className={cn(
+                  'min-h-[40px] rounded-xl border px-3 text-xs font-semibold transition',
+                  categoryFilter === cat
+                    ? 'border-brand-solid bg-brand-solid text-white'
+                    : 'border-border bg-surface text-ink-muted hover:text-ink',
+                )}
+              >
+                {STRINGS.categories[cat]}
+              </button>
+            ))}
+            <Link
+              to="/settings"
+              className="hidden min-h-[44px] items-center pl-2 text-xs font-semibold text-brand hover:underline sm:inline-flex"
+            >
+              {STRINGS.dashboard.editTargets}
+            </Link>
+          </div>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {blueprints.map((bp) => {
+          {visibleBlueprints.map((bp) => {
             const accent = getExamAccentClasses(bp.accentToken);
             const examHist = history.filter((h) => h.exam === bp.exam);
             const earned = examHist.reduce((s, x) => s + x.earned, 0);

@@ -17,7 +17,7 @@ import {
 } from '@/engine/session';
 import { computeRemainingSeconds } from '@/engine/timer';
 import { db } from '@/lib/db';
-import type { ExamId, ExamSessionRecord } from '@/lib/schema';
+import type { ExamCategory, ExamId, ExamSessionRecord } from '@/lib/schema';
 import { STRINGS } from '@/lib/strings';
 import { useAppStore } from '@/lib/store';
 import { cn, formatDurationClock, getExamAccentClasses } from '@/lib/utils';
@@ -28,6 +28,7 @@ export default function MockHubPage(): React.ReactElement {
   const blueprints = React.useMemo(() => getAllBlueprints(), []);
 
   const [inProgress, setInProgress] = React.useState<ExamSessionRecord[]>([]);
+  const [categoryFilter, setCategoryFilter] = React.useState<'all' | ExamCategory>('all');
 
   // Custom mock builder state
   const [customExam, setCustomExam] = React.useState<ExamId>('tgat1');
@@ -126,6 +127,13 @@ export default function MockHubPage(): React.ReactElement {
   };
 
   const anyNotCoverageReady = blueprints.some((b) => !b.coverageReady);
+  const filteredBlueprints = React.useMemo(
+    () =>
+      categoryFilter === 'all'
+        ? blueprints
+        : blueprints.filter((bp) => bp.category === categoryFilter),
+    [blueprints, categoryFilter],
+  );
 
   return (
     <div className="space-y-6">
@@ -197,8 +205,27 @@ export default function MockHubPage(): React.ReactElement {
         </Tabs.List>
 
         <Tabs.Content value="curated" className="space-y-4">
+          <div className="flex flex-wrap gap-2">
+            {(['all', 'tgat', 'tpat', 'alevel'] as const).map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                aria-pressed={categoryFilter === cat}
+                onClick={() => setCategoryFilter(cat)}
+                className={cn(
+                  'min-h-[44px] rounded-xl border px-3.5 text-xs font-semibold transition',
+                  categoryFilter === cat
+                    ? 'border-brand-solid bg-brand-solid text-white'
+                    : 'border-border bg-surface text-ink-muted hover:text-ink',
+                )}
+              >
+                {STRINGS.categories[cat]}
+              </button>
+            ))}
+          </div>
+
           <div className="grid gap-4 md:grid-cols-2">
-            {blueprints.map((bp) => {
+            {filteredBlueprints.map((bp) => {
               const mockList = MOCK_CATALOG.filter((m) => m.exam === bp.exam);
               const accent = getExamAccentClasses(bp.accentToken);
 
@@ -206,7 +233,12 @@ export default function MockHubPage(): React.ReactElement {
                 <Card key={bp.exam} className={cn('border-l-4', accent.border)}>
                   <CardHeader>
                     <div>
-                      <Badge examAccent={bp.accentToken}>{bp.code}</Badge>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge examAccent={bp.accentToken}>{bp.code}</Badge>
+                        {!bp.coverageReady ? (
+                          <Badge variant="warning">{STRINGS.mock.seedBadge}</Badge>
+                        ) : null}
+                      </div>
                       <CardTitle className="mt-2">{bp.titleTh}</CardTitle>
                       <p className="mt-0.5 text-xs text-ink-muted">
                         {STRINGS.mock.blueprintLabel}: {bp.totalItems} {STRINGS.common.items} •{' '}
@@ -229,7 +261,9 @@ export default function MockHubPage(): React.ReactElement {
                             <div className="min-w-0">
                               <p className="text-sm font-semibold text-ink">{m.titleTh}</p>
                               <p className="text-xs text-ink-muted">
-                                {bp.totalItems} {STRINGS.common.items} • {m.descriptionTh}
+                                {bp.coverageReady
+                                  ? `${bp.totalItems} ${STRINGS.common.items} • ${m.descriptionTh}`
+                                  : m.descriptionTh}
                               </p>
                             </div>
                             <Button
@@ -307,11 +341,19 @@ export default function MockHubPage(): React.ReactElement {
                   onChange={(e) => setCustomExam(e.target.value as ExamId)}
                   className="mt-1.5 min-h-[44px] w-full rounded-xl border border-border bg-paper px-3 text-sm text-ink"
                 >
-                  {blueprints.map((bp) => (
-                    <option key={bp.exam} value={bp.exam}>
-                      {bp.code} — {bp.titleTh}
-                    </option>
-                  ))}
+                  {(['tgat', 'tpat', 'alevel'] as const).map((cat) => {
+                    const group = blueprints.filter((bp) => bp.category === cat);
+                    if (group.length === 0) return null;
+                    return (
+                      <optgroup key={cat} label={STRINGS.categories[cat]}>
+                        {group.map((bp) => (
+                          <option key={bp.exam} value={bp.exam}>
+                            {bp.code} — {bp.titleTh}
+                          </option>
+                        ))}
+                      </optgroup>
+                    );
+                  })}
                 </select>
               </label>
 

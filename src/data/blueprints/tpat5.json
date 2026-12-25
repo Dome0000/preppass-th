@@ -3,6 +3,7 @@
   "code": "TPAT5",
   "titleTh": "ความถนัดครุศาสตร์-ศึกษาศาสตร์",
   "titleEn": "Teacher Aptitude",
+  "category": "tpat",
   "accentToken": "amber",
   "totalItems": 100,
   "totalTimeMin": 180,

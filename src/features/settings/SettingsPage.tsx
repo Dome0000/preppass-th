@@ -23,6 +23,8 @@ import {
 } from '@/components/ui';
 import { getAllBlueprints } from '@/data/registry';
 import { exportAllData, importAllData, resetAllData } from '@/lib/db';
+import { DEFAULT_PROFILE } from '@/lib/defaults';
+import type { ExamCategory } from '@/lib/schema';
 import { STRINGS } from '@/lib/strings';
 import { useAppStore } from '@/lib/store';
 import { cn, getTodayIsoDate } from '@/lib/utils';
@@ -46,6 +48,9 @@ export default function SettingsPage(): React.ReactElement {
 
   const [targetExams, setTargetExams] = React.useState<string[]>(profile.targetExams);
   const [examDate, setExamDate] = React.useState<string>(profile.examDate);
+  const [alevelExamDate, setAlevelExamDate] = React.useState<string>(
+    profile.alevelExamDate ?? DEFAULT_PROFILE.alevelExamDate ?? '2027-03-14',
+  );
   const [dailyGoal, setDailyGoal] = React.useState<number>(profile.dailyGoal);
   const [targetScores, setTargetScores] = React.useState<Record<string, number>>(
     profile.targetScores,
@@ -56,6 +61,7 @@ export default function SettingsPage(): React.ReactElement {
   React.useEffect(() => {
     setTargetExams(profile.targetExams);
     setExamDate(profile.examDate);
+    setAlevelExamDate(profile.alevelExamDate ?? DEFAULT_PROFILE.alevelExamDate ?? '2027-03-14');
     setDailyGoal(profile.dailyGoal);
     setTargetScores(profile.targetScores);
   }, [profile]);
@@ -74,6 +80,7 @@ export default function SettingsPage(): React.ReactElement {
       onboardingDone: true,
       targetExams: targetExams.length > 0 ? targetExams : ['tgat1'],
       examDate,
+      alevelExamDate,
       dailyGoal,
       targetScores,
     });
@@ -134,39 +141,63 @@ export default function SettingsPage(): React.ReactElement {
           <CardTitle>{STRINGS.settings.profileSection}</CardTitle>
         </CardHeader>
 
-        <div className="flex flex-wrap gap-2">
-          {blueprints.map((bp) => {
-            const active = targetExams.includes(bp.exam);
+        <div className="space-y-3">
+          {(['tgat', 'tpat', 'alevel'] as ExamCategory[]).map((cat) => {
+            const group = blueprints.filter((bp) => bp.category === cat);
+            if (group.length === 0) return null;
             return (
-              <button
-                key={bp.exam}
-                type="button"
-                aria-pressed={active}
-                onClick={() =>
-                  setTargetExams((prev) =>
-                    prev.includes(bp.exam) ? prev.filter((x) => x !== bp.exam) : [...prev, bp.exam],
-                  )
-                }
-                className={cn(
-                  'min-h-[44px] rounded-xl border px-3 text-xs font-semibold transition',
-                  active
-                    ? 'border-brand-solid bg-brand-solid text-white'
-                    : 'border-border bg-surface text-ink-muted hover:text-ink',
-                )}
-              >
-                {bp.code}
-              </button>
+              <div key={cat} className="space-y-1.5">
+                <p className="text-xs font-bold uppercase tracking-wider text-ink-muted">
+                  {STRINGS.categories[cat]}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {group.map((bp) => {
+                    const active = targetExams.includes(bp.exam);
+                    return (
+                      <button
+                        key={bp.exam}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() =>
+                          setTargetExams((prev) =>
+                            prev.includes(bp.exam)
+                              ? prev.filter((x) => x !== bp.exam)
+                              : [...prev, bp.exam],
+                          )
+                        }
+                        className={cn(
+                          'min-h-[44px] rounded-xl border px-3 text-xs font-semibold transition',
+                          active
+                            ? 'border-brand-solid bg-brand-solid text-white'
+                            : 'border-border bg-surface text-ink-muted hover:text-ink',
+                        )}
+                      >
+                        {bp.code}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             );
           })}
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-3">
           <label className="block text-xs font-semibold text-ink-muted">
             {STRINGS.settings.examDateLabel}
             <input
               type="date"
               value={examDate}
               onChange={(e) => setExamDate(e.target.value)}
+              className="mt-1 min-h-[44px] w-full rounded-xl border border-border bg-paper px-3 text-sm text-ink"
+            />
+          </label>
+          <label className="block text-xs font-semibold text-ink-muted">
+            {STRINGS.settings.alevelDateLabel}
+            <input
+              type="date"
+              value={alevelExamDate}
+              onChange={(e) => setAlevelExamDate(e.target.value)}
               className="mt-1 min-h-[44px] w-full rounded-xl border border-border bg-paper px-3 text-sm text-ink"
             />
           </label>
@@ -183,25 +214,38 @@ export default function SettingsPage(): React.ReactElement {
           </label>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-3">
-          {blueprints.map((bp) => (
-            <label key={bp.exam} className="block text-xs text-ink-muted">
-              {STRINGS.settings.targetShortPrefix} {bp.code} (/{bp.maxScore})
-              <input
-                type="number"
-                min={0}
-                max={bp.maxScore}
-                value={targetScores[bp.exam] ?? Math.round(bp.maxScore * 0.7)}
-                onChange={(e) =>
-                  setTargetScores((prev) => ({
-                    ...prev,
-                    [bp.exam]: Math.min(bp.maxScore, Math.max(0, Number(e.target.value))),
-                  }))
-                }
-                className="mt-1 min-h-[44px] w-full rounded-xl border border-border bg-paper px-3 text-sm text-ink"
-              />
-            </label>
-          ))}
+        <div className="space-y-4">
+          {(['tgat', 'tpat', 'alevel'] as ExamCategory[]).map((cat) => {
+            const group = blueprints.filter((bp) => bp.category === cat);
+            if (group.length === 0) return null;
+            return (
+              <div key={cat} className="space-y-2">
+                <p className="text-xs font-bold uppercase tracking-wider text-ink-muted">
+                  {STRINGS.categories[cat]}
+                </p>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  {group.map((bp) => (
+                    <label key={bp.exam} className="block text-xs text-ink-muted">
+                      {STRINGS.settings.targetShortPrefix} {bp.code} (/{bp.maxScore})
+                      <input
+                        type="number"
+                        min={0}
+                        max={bp.maxScore}
+                        value={targetScores[bp.exam] ?? Math.round(bp.maxScore * 0.7)}
+                        onChange={(e) =>
+                          setTargetScores((prev) => ({
+                            ...prev,
+                            [bp.exam]: Math.min(bp.maxScore, Math.max(0, Number(e.target.value))),
+                          }))
+                        }
+                        className="mt-1 min-h-[44px] w-full rounded-xl border border-border bg-paper px-3 text-sm text-ink"
+                      />
+                    </label>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
         </div>
 
         <Button onClick={() => void handleSaveProfile()}>
