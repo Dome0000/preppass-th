@@ -8,12 +8,10 @@
   "totalItems": 50,
   "totalTimeMin": 90,
   "maxScore": 100,
-  "coverageReady": false,
+  "coverageReady": true,
   "source": "https://www.mytcas.com/blueprint/",
   "lastVerified": "2026-12-25",
-  "notes": [
-    "ปรนัย 5 ตัวเลือก 50 ข้อ ข้อละ 2 คะแนน รวม 100 คะแนน / 90 นาที ครบ 5 สาระ สาระละ 10 ข้อ"
-  ],
+  "notes": ["ปรนัย 5 ตัวเลือก 50 ข้อ ข้อละ 2 คะแนน รวม 100 คะแนน / 90 นาที ครบ 5 สาระ สาระละ 10 ข้อ"],
   "parts": [
     {
       "id": "part1-soc",
