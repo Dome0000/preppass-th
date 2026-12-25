@@ -1,0 +1,71 @@
+{
+  "exam": "alevel-sci",
+  "code": "A-Level 63",
+  "titleTh": "วิทยาศาสตร์ประยุกต์",
+  "titleEn": "Applied Science",
+  "category": "alevel",
+  "accentToken": "cyan",
+  "totalItems": 30,
+  "totalTimeMin": 90,
+  "maxScore": 100,
+  "coverageReady": false,
+  "source": "https://www.mytcas.com/blueprint/",
+  "lastVerified": "2026-12-25",
+  "notes": [
+    "ปรนัย 5 ตัวเลือก 26 ข้อ (ข้อละ 3.2 คะแนน = 83.2 คะแนน) และเลือกตอบเชิงซ้อน 3 ข้อย่อย 4 ข้อ (ข้อละ 4.2 คะแนน = 16.8 คะแนน; ถูก 3/3 ได้ 4.2, ถูก 2/3 ได้ 2.1, ถูก ≤1/3 ได้ 0) รวม 100 คะแนน / 90 นาที",
+    "สัดส่วนตามสาระการเรียนรู้ ทปอ. ตลอดชุด 30 ข้อ: วิทยาศาสตร์ชีวภาพ 7–9 ข้อ, วิทยาศาสตร์กายภาพ 14–16 ข้อ, วิทยาศาสตร์โลกและอวกาศ 6–8 ข้อ"
+  ],
+  "parts": [
+    {
+      "id": "part1-sci",
+      "titleTh": "วิทยาศาสตร์ประยุกต์ (ปรนัย + เลือกตอบเชิงซ้อน)",
+      "timeLimitMin": 90,
+      "maxScore": 100,
+      "order": 1,
+      "sections": [
+        {
+          "id": "sci-mcq",
+          "titleTh": "ตอนที่ 1: ปรนัย 5 ตัวเลือก (ข้อละ 3.2 คะแนน)",
+          "itemCount": 26,
+          "choiceCount": 5,
+          "scoringMode": "mcq",
+          "pointsPerItem": 3.2,
+          "order": 1,
+          "subtopics": [
+            {
+              "id": "biological-science",
+              "titleTh": "วิทยาศาสตร์ชีวภาพ",
+              "targetPracticeCount": 15
+            },
+            {
+              "id": "physical-science",
+              "titleTh": "วิทยาศาสตร์กายภาพ",
+              "targetPracticeCount": 15
+            },
+            {
+              "id": "earth-space-science",
+              "titleTh": "วิทยาศาสตร์โลกและอวกาศ",
+              "targetPracticeCount": 15
+            }
+          ]
+        },
+        {
+          "id": "sci-complex",
+          "titleTh": "ตอนที่ 2: เลือกตอบเชิงซ้อน 3 ข้อย่อย (ข้อละ 4.2 คะแนน)",
+          "itemCount": 4,
+          "choiceCount": 0,
+          "scoringMode": "complex-mcq",
+          "pointsPerItem": 4.2,
+          "order": 2,
+          "subtopics": [
+            {
+              "id": "sci-complex-analysis",
+              "titleTh": "การวิเคราะห์เชิงซ้อนคละสาระวิทยาศาสตร์",
+              "targetPracticeCount": 15
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

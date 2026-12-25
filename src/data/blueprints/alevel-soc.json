@@ -1,0 +1,108 @@
+{
+  "exam": "alevel-soc",
+  "code": "A-Level 70",
+  "titleTh": "สังคมศึกษา",
+  "titleEn": "Social Studies",
+  "category": "alevel",
+  "accentToken": "orange",
+  "totalItems": 50,
+  "totalTimeMin": 90,
+  "maxScore": 100,
+  "coverageReady": false,
+  "source": "https://www.mytcas.com/blueprint/",
+  "lastVerified": "2026-12-25",
+  "notes": [
+    "ปรนัย 5 ตัวเลือก 50 ข้อ ข้อละ 2 คะแนน รวม 100 คะแนน / 90 นาที ครบ 5 สาระ สาระละ 10 ข้อ"
+  ],
+  "parts": [
+    {
+      "id": "part1-soc",
+      "titleTh": "สังคมศึกษา (ครบ 5 สาระ)",
+      "timeLimitMin": 90,
+      "maxScore": 100,
+      "order": 1,
+      "sections": [
+        {
+          "id": "religion-ethics",
+          "titleTh": "ศาสนา ศีลธรรม จริยธรรม",
+          "itemCount": 10,
+          "choiceCount": 5,
+          "scoringMode": "mcq",
+          "pointsPerItem": 2,
+          "order": 1,
+          "subtopics": [
+            {
+              "id": "soc-religion",
+              "titleTh": "หลักธรรม ศาสนาสากล และการประยุกต์ใช้",
+              "targetPracticeCount": 15
+            }
+          ]
+        },
+        {
+          "id": "civics-culture",
+          "titleTh": "หน้าที่พลเมือง วัฒนธรรม และการดำเนินชีวิตในสังคม",
+          "itemCount": 10,
+          "choiceCount": 5,
+          "scoringMode": "mcq",
+          "pointsPerItem": 2,
+          "order": 2,
+          "subtopics": [
+            {
+              "id": "soc-civics",
+              "titleTh": "สังคมวิทยา รัฐศาสตร์ และกฎหมายในชีวิตประจำวัน",
+              "targetPracticeCount": 15
+            }
+          ]
+        },
+        {
+          "id": "economics",
+          "titleTh": "เศรษฐศาสตร์",
+          "itemCount": 10,
+          "choiceCount": 5,
+          "scoringMode": "mcq",
+          "pointsPerItem": 2,
+          "order": 3,
+          "subtopics": [
+            {
+              "id": "soc-economics",
+              "titleTh": "เศรษฐศาสตร์จุลภาค มหภาค และการเงินระหว่างประเทศ",
+              "targetPracticeCount": 15
+            }
+          ]
+        },
+        {
+          "id": "history",
+          "titleTh": "ประวัติศาสตร์",
+          "itemCount": 10,
+          "choiceCount": 5,
+          "scoringMode": "mcq",
+          "pointsPerItem": 2,
+          "order": 4,
+          "subtopics": [
+            {
+              "id": "soc-history",
+              "titleTh": "วิธีการทางประวัติศาสตร์ ประวัติศาสตร์ไทยและสากล",
+              "targetPracticeCount": 15
+            }
+          ]
+        },
+        {
+          "id": "geography",
+          "titleTh": "ภูมิศาสตร์",
+          "itemCount": 10,
+          "choiceCount": 5,
+          "scoringMode": "mcq",
+          "pointsPerItem": 2,
+          "order": 5,
+          "subtopics": [
+            {
+              "id": "soc-geography",
+              "titleTh": "เครื่องมือทางภูมิศาสตร์ กายภาพโลก และสิ่งแวดล้อม",
+              "targetPracticeCount": 15
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -154,9 +154,9 @@ export default function MockHubPage(): React.ReactElement {
           <h2 className="text-sm font-semibold text-brand">{STRINGS.dashboard.continueTitle}</h2>
           <div className="grid gap-3 sm:grid-cols-2">
             {inProgress.map((sess) => (
-              <Card key={sess.id} className="border-brand/40 bg-brand-soft/25">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0">
+              <Card key={sess.id} className="min-w-0 border-brand/40 bg-brand-soft/25">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0 flex-1">
                     <p className="truncate font-semibold text-ink">{sess.titleTh}</p>
                     <p className="mt-0.5 text-xs text-ink-muted">
                       {Object.keys(sess.answers).length}/{sess.questionIds.length}{' '}
@@ -168,7 +168,11 @@ export default function MockHubPage(): React.ReactElement {
                         : ''}
                     </p>
                   </div>
-                  <Button size="sm" onClick={() => navigate(`/mock/run/${sess.id}`)}>
+                  <Button
+                    size="sm"
+                    className="w-full shrink-0 sm:w-auto"
+                    onClick={() => navigate(`/mock/run/${sess.id}`)}
+                  >
                     <RotateCcw className="h-4 w-4" />
                     {STRINGS.common.resume}
                   </Button>
@@ -230,7 +234,7 @@ export default function MockHubPage(): React.ReactElement {
               const accent = getExamAccentClasses(bp.accentToken);
 
               return (
-                <Card key={bp.exam} className={cn('border-l-4', accent.border)}>
+                <Card key={bp.exam} className={cn('min-w-0 border-l-4', accent.border)}>
                   <CardHeader>
                     <div>
                       <div className="flex flex-wrap items-center gap-2">

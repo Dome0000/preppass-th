@@ -1,0 +1,81 @@
+{
+  "exam": "alevel-bio",
+  "code": "A-Level 66",
+  "titleTh": "ชีววิทยา",
+  "titleEn": "Biology",
+  "category": "alevel",
+  "accentToken": "emerald",
+  "totalItems": 40,
+  "totalTimeMin": 90,
+  "maxScore": 100,
+  "coverageReady": false,
+  "source": "https://www.mytcas.com/blueprint/",
+  "lastVerified": "2026-12-25",
+  "notes": [
+    "ปรนัย 5 ตัวเลือก 35 ข้อ (ข้อละ 2.4 คะแนน = 84 คะแนน) และเลือกตอบเชิงซ้อน 3 ข้อย่อย 5 ข้อ (ข้อละ 3.2 คะแนน = 16 คะแนน; ถูก 3/3 ได้ 3.2, ถูก 2/3 ได้ 1.6, ถูก ≤1/3 ได้ 0) รวม 100 คะแนน / 90 นาที",
+    "สัดส่วนตามสาระการเรียนรู้ ทปอ. ตลอดชุด 40 ข้อ: ความหลากหลายทางชีวภาพและสิ่งแวดล้อม 5–7 ข้อ, หน่วยพื้นฐานของสิ่งมีชีวิต 6–8 ข้อ, ระบบและการทำงานของสัตว์และมนุษย์ 12–14 ข้อ, โครงสร้างและการทำงานของพืช 6–8 ข้อ, พันธุศาสตร์และวิวัฒนาการ 6–8 ข้อ"
+  ],
+  "parts": [
+    {
+      "id": "part1-bio",
+      "titleTh": "ชีววิทยา (ปรนัย + เลือกตอบเชิงซ้อน)",
+      "timeLimitMin": 90,
+      "maxScore": 100,
+      "order": 1,
+      "sections": [
+        {
+          "id": "bio-mcq",
+          "titleTh": "ตอนที่ 1: ปรนัย 5 ตัวเลือก (ข้อละ 2.4 คะแนน)",
+          "itemCount": 35,
+          "choiceCount": 5,
+          "scoringMode": "mcq",
+          "pointsPerItem": 2.4,
+          "order": 1,
+          "subtopics": [
+            {
+              "id": "biodiversity-environment",
+              "titleTh": "ความหลากหลายทางชีวภาพและสิ่งแวดล้อม",
+              "targetPracticeCount": 15
+            },
+            {
+              "id": "cell-basic-unit",
+              "titleTh": "หน่วยพื้นฐานของสิ่งมีชีวิต",
+              "targetPracticeCount": 15
+            },
+            {
+              "id": "animal-human-systems",
+              "titleTh": "ระบบและการทำงานของสัตว์และมนุษย์",
+              "targetPracticeCount": 15
+            },
+            {
+              "id": "plant-structure-function",
+              "titleTh": "โครงสร้างและการทำงานของพืช",
+              "targetPracticeCount": 15
+            },
+            {
+              "id": "genetics-evolution",
+              "titleTh": "พันธุศาสตร์และวิวัฒนาการ",
+              "targetPracticeCount": 15
+            }
+          ]
+        },
+        {
+          "id": "bio-complex",
+          "titleTh": "ตอนที่ 2: เลือกตอบเชิงซ้อน 3 ข้อย่อย (ข้อละ 3.2 คะแนน)",
+          "itemCount": 5,
+          "choiceCount": 0,
+          "scoringMode": "complex-mcq",
+          "pointsPerItem": 3.2,
+          "order": 2,
+          "subtopics": [
+            {
+              "id": "bio-complex-analysis",
+              "titleTh": "การวิเคราะห์เชิงซ้อนทางชีววิทยา",
+              "targetPracticeCount": 15
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

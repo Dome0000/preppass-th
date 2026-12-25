@@ -1,3 +1,10 @@
+import alevelBioBlueprint from './blueprints/alevel-bio.json';
+import alevelChemBlueprint from './blueprints/alevel-chem.json';
+import alevelEngBlueprint from './blueprints/alevel-eng.json';
+import alevelMath1Blueprint from './blueprints/alevel-math1.json';
+import alevelSciBlueprint from './blueprints/alevel-sci.json';
+import alevelSocBlueprint from './blueprints/alevel-soc.json';
+import alevelThaiBlueprint from './blueprints/alevel-thai.json';
 import tgat1Blueprint from './blueprints/tgat1.json';
 import tgat2Blueprint from './blueprints/tgat2.json';
 import tgat3Blueprint from './blueprints/tgat3.json';
@@ -63,6 +70,48 @@ export const EXAM_REGISTRY: ExamRegistryEntry[] = [
     blueprint: tpat5Blueprint as ExamBlueprint,
     loadContent: () => import('../content/tpat5/index').then((m) => m.tpat5Pack),
     loadLessons: () => import('../content/tpat5/lessons').then((m) => m.tpat5Lessons),
+  },
+  {
+    exam: 'alevel-math1',
+    blueprint: alevelMath1Blueprint as ExamBlueprint,
+    loadContent: () => import('../content/alevel-math1/index').then((m) => m.alevelMath1Pack),
+    loadLessons: () => import('../content/alevel-math1/lessons').then((m) => m.alevelMath1Lessons),
+  },
+  {
+    exam: 'alevel-eng',
+    blueprint: alevelEngBlueprint as ExamBlueprint,
+    loadContent: () => import('../content/alevel-eng/index').then((m) => m.alevelEngPack),
+    loadLessons: () => import('../content/alevel-eng/lessons').then((m) => m.alevelEngLessons),
+  },
+  {
+    exam: 'alevel-soc',
+    blueprint: alevelSocBlueprint as ExamBlueprint,
+    loadContent: () => import('../content/alevel-soc/index').then((m) => m.alevelSocPack),
+    loadLessons: () => import('../content/alevel-soc/lessons').then((m) => m.alevelSocLessons),
+  },
+  {
+    exam: 'alevel-thai',
+    blueprint: alevelThaiBlueprint as ExamBlueprint,
+    loadContent: () => import('../content/alevel-thai/index').then((m) => m.alevelThaiPack),
+    loadLessons: () => import('../content/alevel-thai/lessons').then((m) => m.alevelThaiLessons),
+  },
+  {
+    exam: 'alevel-sci',
+    blueprint: alevelSciBlueprint as ExamBlueprint,
+    loadContent: () => import('../content/alevel-sci/index').then((m) => m.alevelSciPack),
+    loadLessons: () => import('../content/alevel-sci/lessons').then((m) => m.alevelSciLessons),
+  },
+  {
+    exam: 'alevel-chem',
+    blueprint: alevelChemBlueprint as ExamBlueprint,
+    loadContent: () => import('../content/alevel-chem/index').then((m) => m.alevelChemPack),
+    loadLessons: () => import('../content/alevel-chem/lessons').then((m) => m.alevelChemLessons),
+  },
+  {
+    exam: 'alevel-bio',
+    blueprint: alevelBioBlueprint as ExamBlueprint,
+    loadContent: () => import('../content/alevel-bio/index').then((m) => m.alevelBioPack),
+    loadLessons: () => import('../content/alevel-bio/lessons').then((m) => m.alevelBioLessons),
   },
 ];
 

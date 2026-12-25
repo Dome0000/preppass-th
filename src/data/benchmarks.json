@@ -39,5 +39,47 @@
     "mean": 65.194,
     "sd": 11.08,
     "maxScore": 100
+  },
+  "alevel-math1": {
+    "yearLabel": "TCAS68 (mytcas.com)",
+    "mean": 20.998,
+    "sd": 11.886,
+    "maxScore": 100
+  },
+  "alevel-eng": {
+    "yearLabel": "TCAS68 (mytcas.com)",
+    "mean": 46.3,
+    "sd": 18.461,
+    "maxScore": 100
+  },
+  "alevel-soc": {
+    "yearLabel": "TCAS68 (mytcas.com)",
+    "mean": 41.652,
+    "sd": 9.898,
+    "maxScore": 100
+  },
+  "alevel-thai": {
+    "yearLabel": "TCAS68 (mytcas.com)",
+    "mean": 56.089,
+    "sd": 10.888,
+    "maxScore": 100
+  },
+  "alevel-sci": {
+    "yearLabel": "TCAS68 (mytcas.com)",
+    "mean": 38.497,
+    "sd": 11.618,
+    "maxScore": 100
+  },
+  "alevel-chem": {
+    "yearLabel": "TCAS68 (mytcas.com)",
+    "mean": 25.222,
+    "sd": 11.864,
+    "maxScore": 100
+  },
+  "alevel-bio": {
+    "yearLabel": "TCAS68 (mytcas.com)",
+    "mean": 34.956,
+    "sd": 13.273,
+    "maxScore": 100
   }
 }

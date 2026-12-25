@@ -194,11 +194,11 @@ export default function DashboardPage(): React.ReactElement {
           </div>
           {hasTgatTpatTarget && hasAlevelTarget ? (
             <div className="mt-2 space-y-1.5">
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="text-xs font-semibold text-ink-muted">
+              <div className="flex items-baseline justify-between gap-1.5">
+                <span className="truncate text-xs font-semibold text-ink-muted">
                   {STRINGS.dashboard.countdownTgatLabel}
                 </span>
-                <span className="text-base font-bold text-ink">
+                <span className="shrink-0 whitespace-nowrap text-sm font-bold text-ink sm:text-base">
                   {daysLeft === null
                     ? '—'
                     : daysLeft > 0
@@ -206,11 +206,11 @@ export default function DashboardPage(): React.ReactElement {
                       : '0'}
                 </span>
               </div>
-              <div className="flex items-baseline justify-between gap-2 border-t border-border pt-1.5">
-                <span className="text-xs font-semibold text-ink-muted">
+              <div className="flex items-baseline justify-between gap-1.5 border-t border-border pt-1.5">
+                <span className="truncate text-xs font-semibold text-ink-muted">
                   {STRINGS.dashboard.countdownAlevelLabel}
                 </span>
-                <span className="text-base font-bold text-brand">
+                <span className="shrink-0 whitespace-nowrap text-sm font-bold text-brand sm:text-base">
                   {alevelDaysLeft === null
                     ? '—'
                     : alevelDaysLeft > 0

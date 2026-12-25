@@ -1,0 +1,76 @@
+{
+  "exam": "alevel-math1",
+  "code": "A-Level 61",
+  "titleTh": "คณิตศาสตร์ประยุกต์ 1",
+  "titleEn": "Applied Mathematics 1",
+  "category": "alevel",
+  "accentToken": "indigo",
+  "totalItems": 30,
+  "totalTimeMin": 90,
+  "maxScore": 100,
+  "coverageReady": false,
+  "source": "https://www.mytcas.com/blueprint/",
+  "lastVerified": "2026-12-25",
+  "notes": [
+    "ปรนัย 5 ตัวเลือก 25 ข้อ (ข้อละ 3 คะแนน = 75 คะแนน) และอัตนัยระบายคำตอบที่เป็นตัวเลข 5 ข้อ (ข้อละ 5 คะแนน = 25 คะแนน) รวม 100 คะแนน / 90 นาที",
+    "สัดส่วนตามสาระการเรียนรู้ ทปอ. ตลอดชุด 30 ข้อ: จำนวนและพีชคณิต 15–17 ข้อ, การวัดและเรขาคณิต 3–5 ข้อ, สถิติและความน่าจะเป็น 6–8 ข้อ, แคลคูลัส 2–4 ข้อ"
+  ],
+  "parts": [
+    {
+      "id": "part1-math1",
+      "titleTh": "คณิตศาสตร์ประยุกต์ 1 (ปรนัย + ระบายตัวเลข)",
+      "timeLimitMin": 90,
+      "maxScore": 100,
+      "order": 1,
+      "sections": [
+        {
+          "id": "math1-mcq",
+          "titleTh": "ตอนที่ 1: ปรนัย 5 ตัวเลือก (ข้อละ 3 คะแนน)",
+          "itemCount": 25,
+          "choiceCount": 5,
+          "scoringMode": "mcq",
+          "pointsPerItem": 3,
+          "order": 1,
+          "subtopics": [
+            {
+              "id": "number-algebra",
+              "titleTh": "จำนวนและพีชคณิต",
+              "targetPracticeCount": 15
+            },
+            {
+              "id": "measurement-geometry",
+              "titleTh": "การวัดและเรขาคณิต",
+              "targetPracticeCount": 15
+            },
+            {
+              "id": "statistics-probability",
+              "titleTh": "สถิติและความน่าจะเป็น",
+              "targetPracticeCount": 15
+            },
+            {
+              "id": "calculus",
+              "titleTh": "แคลคูลัส",
+              "targetPracticeCount": 15
+            }
+          ]
+        },
+        {
+          "id": "math1-numeric",
+          "titleTh": "ตอนที่ 2: ระบายคำตอบที่เป็นตัวเลข (ข้อละ 5 คะแนน)",
+          "itemCount": 5,
+          "choiceCount": 0,
+          "scoringMode": "numeric-input",
+          "pointsPerItem": 5,
+          "order": 2,
+          "subtopics": [
+            {
+              "id": "numeric-problem-solving",
+              "titleTh": "โจทย์คำนวณระบายตัวเลขคละสาระ",
+              "targetPracticeCount": 15
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

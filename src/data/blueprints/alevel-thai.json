@@ -1,0 +1,93 @@
+{
+  "exam": "alevel-thai",
+  "code": "A-Level 81",
+  "titleTh": "ภาษาไทย",
+  "titleEn": "Thai Language",
+  "category": "alevel",
+  "accentToken": "slate",
+  "totalItems": 50,
+  "totalTimeMin": 90,
+  "maxScore": 100,
+  "coverageReady": false,
+  "source": "https://www.mytcas.com/blueprint/",
+  "lastVerified": "2026-12-25",
+  "notes": [
+    "ปรนัย 5 ตัวเลือก 50 ข้อ ข้อละ 2 คะแนน รวม 100 คะแนน / 90 นาที",
+    "หมายเหตุ: ทปอ. ไม่ได้ล็อกจำนวนข้อรายสาระตายตัว โครงสร้าง 20 / 10 / 5 / 15 ข้อนี้สะท้อนสัดส่วนมาตรฐานของข้อสอบ A-Level ภาษาไทย"
+  ],
+  "parts": [
+    {
+      "id": "part1-thai",
+      "titleTh": "ภาษาไทย (ครบ 4 ทักษะ)",
+      "timeLimitMin": 90,
+      "maxScore": 100,
+      "order": 1,
+      "sections": [
+        {
+          "id": "thai-reading",
+          "titleTh": "การอ่าน",
+          "itemCount": 20,
+          "choiceCount": 5,
+          "scoringMode": "mcq",
+          "pointsPerItem": 2,
+          "order": 1,
+          "subtopics": [
+            {
+              "id": "thai-reading-comp",
+              "titleTh": "การจับใจความ ตีความ อนุมาน และวิเคราะห์น้ำเสียง",
+              "targetPracticeCount": 15
+            }
+          ]
+        },
+        {
+          "id": "thai-writing",
+          "titleTh": "การเขียน",
+          "itemCount": 10,
+          "choiceCount": 5,
+          "scoringMode": "mcq",
+          "pointsPerItem": 2,
+          "order": 2,
+          "subtopics": [
+            {
+              "id": "thai-writing-logic",
+              "titleTh": "การเรียงลำดับข้อความ การใช้เหตุผล และโวหารการเขียน",
+              "targetPracticeCount": 15
+            }
+          ]
+        },
+        {
+          "id": "thai-speaking-listening",
+          "titleTh": "การพูดและการฟัง",
+          "itemCount": 5,
+          "choiceCount": 5,
+          "scoringMode": "mcq",
+          "pointsPerItem": 2,
+          "order": 3,
+          "subtopics": [
+            {
+              "id": "thai-speaking-analysis",
+              "titleTh": "การวิเคราะห์เจตนา วัจนภาษา และมารยาทการสื่อสาร",
+              "targetPracticeCount": 15
+            }
+          ]
+        },
+        {
+          "id": "thai-language-usage",
+          "titleTh": "หลักการใช้ภาษา",
+          "itemCount": 15,
+          "choiceCount": 5,
+          "scoringMode": "mcq",
+          "pointsPerItem": 2,
+          "order": 4,
+          "subtopics": [
+            {
+              "id": "thai-grammar-usage",
+              "titleTh": "การสะกดคำ ระดับภาษา สำนวน ราชาศัพท์ และประโยคกำกวม",
+              "targetPracticeCount": 15
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

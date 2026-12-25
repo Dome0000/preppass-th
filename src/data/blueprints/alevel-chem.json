@@ -1,0 +1,73 @@
+{
+  "exam": "alevel-chem",
+  "code": "A-Level 65",
+  "titleTh": "เคมี",
+  "titleEn": "Chemistry",
+  "category": "alevel",
+  "accentToken": "fuchsia",
+  "referenceSheet": "periodic-table",
+  "totalItems": 35,
+  "totalTimeMin": 90,
+  "maxScore": 100,
+  "coverageReady": false,
+  "source": "https://www.mytcas.com/blueprint/",
+  "lastVerified": "2026-12-25",
+  "notes": [
+    "ปรนัย 5 ตัวเลือก 30 ข้อ (ข้อละ 2.5 คะแนน = 75 คะแนน) และอัตนัยระบายคำตอบที่เป็นตัวเลข 5 ข้อ (ข้อละ 5 คะแนน = 25 คะแนน) รวม 100 คะแนน / 90 นาที",
+    "สัดส่วนตามสาระการเรียนรู้ ทปอ. ตลอดชุด 35 ข้อ: สมบัติของธาตุและสารประกอบ 15–17 ข้อ, สมการเคมีและการเปลี่ยนแปลงทางเคมี 15–17 ข้อ, ทักษะปฏิบัติการเคมีและการคำนวณปริมาณสาร 2–4 ข้อ",
+    "มีตารางธาตุและค่าคงที่สำคัญให้เปิดอ้างอิงระหว่างทำข้อสอบ"
+  ],
+  "parts": [
+    {
+      "id": "part1-chem",
+      "titleTh": "เคมี (ปรนัย + ระบายตัวเลข)",
+      "timeLimitMin": 90,
+      "maxScore": 100,
+      "order": 1,
+      "sections": [
+        {
+          "id": "chem-mcq",
+          "titleTh": "ตอนที่ 1: ปรนัย 5 ตัวเลือก (ข้อละ 2.5 คะแนน)",
+          "itemCount": 30,
+          "choiceCount": 5,
+          "scoringMode": "mcq",
+          "pointsPerItem": 2.5,
+          "order": 1,
+          "subtopics": [
+            {
+              "id": "element-compound-properties",
+              "titleTh": "สมบัติของธาตุและสารประกอบ",
+              "targetPracticeCount": 15
+            },
+            {
+              "id": "chemical-reactions-change",
+              "titleTh": "สมการเคมีและการเปลี่ยนแปลงทางเคมี",
+              "targetPracticeCount": 15
+            },
+            {
+              "id": "lab-skills-stoichiometry",
+              "titleTh": "ทักษะปฏิบัติการเคมีและการคำนวณปริมาณสาร",
+              "targetPracticeCount": 15
+            }
+          ]
+        },
+        {
+          "id": "chem-numeric",
+          "titleTh": "ตอนที่ 2: ระบายคำตอบที่เป็นตัวเลข (ข้อละ 5 คะแนน)",
+          "itemCount": 5,
+          "choiceCount": 0,
+          "scoringMode": "numeric-input",
+          "pointsPerItem": 5,
+          "order": 2,
+          "subtopics": [
+            {
+              "id": "chem-numeric-calculation",
+              "titleTh": "โจทย์คำนวณเคมีระบายตัวเลข",
+              "targetPracticeCount": 15
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

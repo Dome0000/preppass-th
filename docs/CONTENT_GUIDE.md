@@ -1,8 +1,8 @@
 # PrepPass TH — Content Authoring Guide & Frozen Schema/Engine Contract
 
-> **Schema Version:** `1.0` (FROZEN)
-> **Audience:** Human contributors and parallel AI content-authoring agents expanding the PrepPass TH question bank, mock exams, and tutoring lessons.
-> This document is self-contained: you can author valid, production-ready Phase 1 (and Phase 2) exam content from this file alone without modifying any engine or UI code.
+> **Schema Version:** `1.1` (FROZEN — Phase 1 + Phase 2 A-Level 7 Subjects)
+> **Audience:** Human contributors and parallel AI content-authoring agents expanding the PrepPass TH question bank, mock exams, and tutoring lessons across all **12 TCAS exams** (TGAT1–3, TPAT1, TPAT5, and A-Level 7 subjects).
+> This document is self-contained: you can author valid, production-ready Phase 1 and Phase 2 exam content from this file alone without modifying any engine or UI code.
 
 ---
 
@@ -10,8 +10,8 @@
 
 1. **100% Original Content:** Every stem, passage, dialogue, figure SVG, choice, explanation, and lesson MUST be written from scratch. Never reproduce copyrighted past papers, commercial workbooks, or third-party question banks. Imitate official format, style, and difficulty only. Always set `source: "original"` and `version: 1`.
 2. **Language Rules:**
-   - **TGAT1 (`tgat1`):** Stems, dialogues, passages, and choices MUST be in natural, idiomatic **English**. All `explanation`, `tips`, and `lessons` MUST be in clear **Thai**.
-   - **TGAT2, TGAT3, TPAT1, TPAT5:** All questions, choices, explanations, tips, and lessons MUST be in **Thai**.
+   - **TGAT1 (`tgat1`) & A-Level English (`alevel-eng`):** Stems, dialogues, passages, visuals, and choices MUST be in natural, idiomatic **English**. All `explanation`, `tips`, and `lessons` MUST be in clear **Thai**.
+   - **All Other Exams (`tgat2`, `tgat3`, `tpat1`, `tpat5`, `alevel-math1`, `alevel-soc`, `alevel-thai`, `alevel-sci`, `alevel-chem`, `alevel-bio`):** All questions, choices, explanations, tips, and lessons MUST be in **Thai**.
 3. **Strict Pool Isolation (Spoiler-Free Mocks):**
    - `pool: "practice"` items belong ONLY in `practice[]`.
    - `pool: "mock"` items belong ONLY in `mocks[<mockSetId>].questions[]` and MUST define `mockSetId`.
@@ -19,8 +19,9 @@
 4. **Target Phase 1 Volume & Difficulty Mix:**
    - Per exam: **≥ 1 full-length mock** matching `src/data/blueprints/<exam>.json` exact section counts, **≥ 15 practice items per subtopic**, and **1 lesson per topic** (with 5 `checkQuizIds` referencing existing questions in that exam).
    - Difficulty scale `1` (พื้นฐาน) to `5` (ท้าทาย): target mix **≈ 30% easy (`1–2`) / 50% medium (`3`) / 20% hard (`4–5`)**.
-5. **Math & SVG Safety:**
-   - Inline math uses KaTeX syntax: `$x^2 + 1$` or display `$$\frac{a}{b}$$`. Escape backslashes in TS/JSON strings (`\\times`, `\\%`, `\\neg`).
+5. **Math, Chemistry & SVG Safety:**
+   - Inline math & chemistry uses KaTeX syntax: `$x^2 + 1$`, `$\\text{H}_2\\text{SO}_4$`, `$\\rightleftharpoons$`, `$\\Delta H$`, or display `$$\\frac{a}{b}$$`. Escape backslashes in TS/JSON strings (`\\times`, `\\%`, `\\neg`, `\\text{CO}_2`).
+   - Every `numeric-input` answer MUST be non-negative in `0.00–9999.99` (TCAS 6-digit format `XXXX.XX`), with exact step-by-step arithmetic verification in `explanation.summary`.
    - Inline SVGs MUST start with `<svg xmlns="http://www.w3.org/2000/svg" viewBox="...">`, MUST NOT contain `<script>`, `<foreignObject>`, or inline event handlers (`onload`, `onclick`), and MUST provide a clear Thai `figureAltTh` / `svgAltTh` for screen readers.
 
 ---
@@ -85,6 +86,86 @@ Every `part`, `section`, and `subtopic` value in your questions MUST match the e
 | `part2-characteristics` | `learning-sharing` | 10 | 5 | `weighted-sjt` | `lifelong-plc` | การพัฒนาตนเองและชุมชนแห่งการเรียนรู้ (PLC) | 15 |
 | `part2-characteristics` | `creativity-leadership` | 10 | 5 | `weighted-sjt` | `creative-facilitation` | การสร้างแรงบันดาลใจและภาวะผู้นำเชิงสร้างสรรค์ | 15 |
 
+### 2.6 `alevel-math1` — A-Level 61 คณิตศาสตร์ประยุกต์ 1 (30 items / 90 min / 100 pts)
+
+| `part` | `section` | Mock `itemCount` | `pointsPerItem` | `choiceCount` | `scoringMode` | `subtopic` (Exact ID) | Subtopic Title (TH) | Min Practice |
+| :--- | :--- | :---: | :---: | :---: | :--- | :--- | :--- | :---: |
+| `part1-math1` | `math1-mcq` | 25 | `3` (75 pts) | 5 | `mcq` | `number-algebra` | จำนวนและพีชคณิต | 15 |
+| `part1-math1` | `math1-mcq` | *(above)* | `3` | 5 | `mcq` | `measurement-geometry` | การวัดและเรขาคณิต | 15 |
+| `part1-math1` | `math1-mcq` | *(above)* | `3` | 5 | `mcq` | `statistics-probability` | สถิติและความน่าจะเป็น | 15 |
+| `part1-math1` | `math1-mcq` | *(above)* | `3` | 5 | `mcq` | `calculus` | แคลคูลัส | 15 |
+| `part1-math1` | `math1-numeric` | 5 | `5` (25 pts) | 0 | `numeric-input` | `numeric-problem-solving` | โจทย์คำนวณระบายตัวเลขคละสาระ | 15 |
+
+*Mock strand distribution (across all 30 items):* จำนวนและพีชคณิต 15–17, การวัดและเรขาคณิต 3–5, สถิติและความน่าจะเป็น 6–8, แคลคูลัส 2–4.
+
+### 2.7 `alevel-eng` — A-Level 82 ภาษาอังกฤษ (80 items / 90 min / 100 pts — English items / Thai explanations)
+
+| `part` | `section` | Mock `itemCount` | `pointsPerItem` | `choiceCount` | `scoringMode` | `subtopic` (Exact ID) | Subtopic Title (TH) | Min Practice |
+| :--- | :--- | :---: | :---: | :---: | :--- | :--- | :--- | :---: |
+| `listening-speaking` | `short-conversations` | 12 (3×4) | `1.25` | 4 | `mcq` | `eng-short-dialogue` | บทสนทนาสั้น 3 สถานการณ์ (`passage-group`) | 15 |
+| `listening-speaking` | `long-conversations` | 8 (1×8) | `1.25` | 4 | `mcq` | `eng-long-dialogue` | บทสนทนายาว 1 สถานการณ์ (`passage-group`) | 15 |
+| `reading` | `advertisement` | 6 (2×3) | `1.25` | 4 | `mcq` | `eng-ad` | การอ่านโฆษณาและประกาศ | 15 |
+| `reading` | `product-review` | 6 (1×6) | `1.25` | 4 | `mcq` | `eng-review` | การอ่านรีวิวสินค้าและบริการ (`passage-group`) | 15 |
+| `reading` | `news-report` | 6 (1×6) | `1.25` | 4 | `mcq` | `eng-news` | การอ่านรายงานข่าว (`passage-group`) | 15 |
+| `reading` | `visual-reading` | 6 (2×3) | `1.25` | 4 | `mcq` | `eng-visual` | การตีความกราฟ ตาราง และอินโฟกราฟิก (`figure-mcq` / SVG) | 15 |
+| `reading` | `general-article` | 16 (2×8) | `1.25` | 4 | `mcq` | `eng-article` | บทความขนาดยาว 500–600 คำ (`passage-group`) | 15 |
+| `writing` | `text-completion` | 15 (3×5) | `1.25` | 4 | `mcq` | `eng-text-completion` | ไวยากรณ์และคำศัพท์ในบริบท | 15 |
+| `writing` | `paragraph-organization` | 5 | `1.25` | 4 | `mcq` | `eng-paragraph-org` | การเชื่อมโยงและจัดเรียงย่อหน้า | 15 |
+
+### 2.8 `alevel-soc` — A-Level 70 สังคมศึกษา (50 items / 90 min / 100 pts)
+
+| `part` | `section` | Mock `itemCount` | `pointsPerItem` | `choiceCount` | `scoringMode` | `subtopic` (Exact ID) | Subtopic Title (TH) | Min Practice |
+| :--- | :--- | :---: | :---: | :---: | :--- | :--- | :--- | :---: |
+| `part1-soc` | `religion-ethics` | 10 | `2` | 5 | `mcq` | `soc-religion` | หลักธรรม ศาสนาสากล และการประยุกต์ใช้ | 15 |
+| `part1-soc` | `civics-culture` | 10 | `2` | 5 | `mcq` | `soc-civics` | สังคมวิทยา รัฐศาสตร์ และกฎหมายในชีวิตประจำวัน | 15 |
+| `part1-soc` | `economics` | 10 | `2` | 5 | `mcq` | `soc-economics` | เศรษฐศาสตร์จุลภาค มหภาค และการเงินระหว่างประเทศ | 15 |
+| `part1-soc` | `history` | 10 | `2` | 5 | `mcq` | `soc-history` | วิธีการทางประวัติศาสตร์ ประวัติศาสตร์ไทยและสากล | 15 |
+| `part1-soc` | `geography` | 10 | `2` | 5 | `mcq` | `soc-geography` | เครื่องมือทางภูมิศาสตร์ กายภาพโลก และสิ่งแวดล้อม | 15 |
+
+### 2.9 `alevel-thai` — A-Level 81 ภาษาไทย (50 items / 90 min / 100 pts)
+
+| `part` | `section` | Mock `itemCount` | `pointsPerItem` | `choiceCount` | `scoringMode` | `subtopic` (Exact ID) | Subtopic Title (TH) | Min Practice |
+| :--- | :--- | :---: | :---: | :---: | :--- | :--- | :--- | :---: |
+| `part1-thai` | `thai-reading` | 20 | `2` | 5 | `mcq` | `thai-reading-comp` | การจับใจความ ตีความ อนุมาน และวิเคราะห์น้ำเสียง | 15 |
+| `part1-thai` | `thai-writing` | 10 | `2` | 5 | `mcq` | `thai-writing-logic` | การเรียงลำดับข้อความ การใช้เหตุผล และโวหารการเขียน | 15 |
+| `part1-thai` | `thai-speaking-listening` | 5 | `2` | 5 | `mcq` | `thai-speaking-analysis` | การวิเคราะห์เจตนา วัจนภาษา และมารยาทการสื่อสาร | 15 |
+| `part1-thai` | `thai-language-usage` | 15 | `2` | 5 | `mcq` | `thai-grammar-usage` | การสะกดคำ ระดับภาษา สำนวน ราชาศัพท์ และประโยคกำกวม | 15 |
+
+### 2.10 `alevel-sci` — A-Level 63 วิทยาศาสตร์ประยุกต์ (30 items / 90 min / 100 pts)
+
+| `part` | `section` | Mock `itemCount` | `pointsPerItem` | `choiceCount` | `scoringMode` | `subtopic` (Exact ID) | Subtopic Title (TH) | Min Practice |
+| :--- | :--- | :---: | :---: | :---: | :--- | :--- | :--- | :---: |
+| `part1-sci` | `sci-mcq` | 26 | `3.2` (83.2 pts) | 5 | `mcq` | `biological-science` | วิทยาศาสตร์ชีวภาพ | 15 |
+| `part1-sci` | `sci-mcq` | *(above)* | `3.2` | 5 | `mcq` | `physical-science` | วิทยาศาสตร์กายภาพ | 15 |
+| `part1-sci` | `sci-mcq` | *(above)* | `3.2` | 5 | `mcq` | `earth-space-science` | วิทยาศาสตร์โลกและอวกาศ | 15 |
+| `part1-sci` | `sci-complex` | 4 | `4.2` (16.8 pts) | 0 | `complex-mcq` | `sci-complex-analysis` | การวิเคราะห์เชิงซ้อนคละสาระวิทยาศาสตร์ (3/3=4.2, 2/3=2.1) | 15 |
+
+*Mock strand distribution (across all 30 items):* วิทยาศาสตร์ชีวภาพ 7–9, วิทยาศาสตร์กายภาพ 14–16, วิทยาศาสตร์โลกและอวกาศ 6–8.
+
+### 2.11 `alevel-chem` — A-Level 65 เคมี (35 items / 90 min / 100 pts, `referenceSheet: "periodic-table"`)
+
+| `part` | `section` | Mock `itemCount` | `pointsPerItem` | `choiceCount` | `scoringMode` | `subtopic` (Exact ID) | Subtopic Title (TH) | Min Practice |
+| :--- | :--- | :---: | :---: | :---: | :--- | :--- | :--- | :---: |
+| `part1-chem` | `chem-mcq` | 30 | `2.5` (75 pts) | 5 | `mcq` | `element-compound-properties` | สมบัติของธาตุและสารประกอบ | 15 |
+| `part1-chem` | `chem-mcq` | *(above)* | `2.5` | 5 | `mcq` | `chemical-reactions-change` | สมการเคมีและการเปลี่ยนแปลงทางเคมี | 15 |
+| `part1-chem` | `chem-mcq` | *(above)* | `2.5` | 5 | `mcq` | `lab-skills-stoichiometry` | ทักษะปฏิบัติการเคมีและการคำนวณปริมาณสาร | 15 |
+| `part1-chem` | `chem-numeric` | 5 | `5` (25 pts) | 0 | `numeric-input` | `chem-numeric-calculation` | โจทย์คำนวณเคมีระบายตัวเลข | 15 |
+
+*Mock strand distribution (across all 35 items):* สมบัติธาตุและสารประกอบ 15–17, สมการเคมีและการเปลี่ยนแปลง 15–17, ปฏิบัติการและการคำนวณ 2–4.
+
+### 2.12 `alevel-bio` — A-Level 66 ชีววิทยา (40 items / 90 min / 100 pts)
+
+| `part` | `section` | Mock `itemCount` | `pointsPerItem` | `choiceCount` | `scoringMode` | `subtopic` (Exact ID) | Subtopic Title (TH) | Min Practice |
+| :--- | :--- | :---: | :---: | :---: | :--- | :--- | :--- | :---: |
+| `part1-bio` | `bio-mcq` | 35 | `2.4` (84 pts) | 5 | `mcq` | `biodiversity-environment` | ความหลากหลายทางชีวภาพและสิ่งแวดล้อม | 15 |
+| `part1-bio` | `bio-mcq` | *(above)* | `2.4` | 5 | `mcq` | `cell-basic-unit` | หน่วยพื้นฐานของสิ่งมีชีวิต | 15 |
+| `part1-bio` | `bio-mcq` | *(above)* | `2.4` | 5 | `mcq` | `animal-human-systems` | ระบบและการทำงานของสัตว์และมนุษย์ | 15 |
+| `part1-bio` | `bio-mcq` | *(above)* | `2.4` | 5 | `mcq` | `plant-structure-function` | โครงสร้างและการทำงานของพืช | 15 |
+| `part1-bio` | `bio-mcq` | *(above)* | `2.4` | 5 | `mcq` | `genetics-evolution` | พันธุศาสตร์และวิวัฒนาการ | 15 |
+| `part1-bio` | `bio-complex` | 5 | `3.2` (16 pts) | 0 | `complex-mcq` | `bio-complex-analysis` | การวิเคราะห์เชิงซ้อนทางชีววิทยา (3/3=3.2, 2/3=1.6) | 15 |
+
+*Mock strand distribution (across all 40 items):* ความหลากหลายฯ 5–7, เซลล์ 6–8, สัตว์และมนุษย์ 12–14, พืช 6–8, พันธุศาสตร์ฯ 6–8.
+
 ---
 
 ## 3. Folder Structure & ID Conventions
@@ -111,14 +192,14 @@ src/
 
 ---
 
-## 4. Frozen Content Schema (`src/lib/schema.ts`, v1.0)
+## 4. Frozen Content Schema (`src/lib/schema.ts`, v1.1)
 
 ### 4.1 Common Fields (All Question Types)
 
 | Field | Type | Rules |
 | :--- | :--- | :--- |
 | `id` | `string` | Globally unique across all exams (`min(3)`) |
-| `exam` | `string` | Must match folder & blueprint (`tgat1 \| tgat2 \| tgat3 \| tpat1 \| tpat5`) |
+| `exam` | `string` | Must match folder & blueprint (`tgat1..3 \| tpat1 \| tpat5 \| alevel-math1 \| alevel-eng \| alevel-soc \| alevel-thai \| alevel-sci \| alevel-chem \| alevel-bio`) |
 | `pool` | `'practice' \| 'mock'` | Strict pool isolation |
 | `mockSetId` | `string?` | **Required** when `pool === 'mock'` |
 | `part` | `string` | Must match a `part.id` in `src/data/blueprints/<exam>.json` |
@@ -408,7 +489,83 @@ src/
 }
 ```
 
-#### G. Lesson Example (`LessonSchema`)
+#### G. Type `numeric-input` (A-Level Math 1 & Chemistry — 6-Digit TCAS Grid-In)
+
+- `answerValue` MUST be in `[0, 9999.99]` (non-negative, max 2 decimal places).
+- Default `tolerance` is `0.005` (matches official 2-decimal TCAS rounding).
+- Optional `figureSvg` + `figureAltTh` and `unitTh` (e.g. `'กรัม (g)'`, `'ลิตร (L)'`).
+- Always verify every arithmetic step explicitly in `explanation.summary`.
+
+```ts
+{
+  id: 'alevel-chem-p-num-010',
+  exam: 'alevel-chem',
+  pool: 'practice',
+  part: 'part1-chem',
+  section: 'chem-numeric',
+  topic: 'การคำนวณเตรียมสารละลาย',
+  subtopic: 'chem-numeric-calculation',
+  difficulty: 3,
+  type: 'numeric-input',
+  stem: 'ต้องการเตรียมสารละลาย $\\text{NaOH}$ เข้มข้น $0.50\\ \\text{M}$ ปริมาตร $250\\ \\text{mL}$ จะต้องชั่ง $\\text{NaOH}$ กี่กรัม (กำหนด $M = 40.0\\ \\text{g/mol}$)',
+  answerValue: 5,
+  tolerance: 0.005,
+  unitTh: 'กรัม (g)',
+  decimalPlaces: 2,
+  minValue: 0,
+  maxValue: 9999.99,
+  explanation: {
+    summary: '$n = CV = 0.50 \\times 0.250 = 0.125\\ \\text{mol} \\Rightarrow m = 0.125 \\times 40.0 = 5.00\\ \\text{g}$ (ระบาย $0005.00$)',
+    distractors: {},
+  },
+  tips: ['แปลง $\\text{mL}$ เป็น $\\text{L}$ ก่อนคำนวณ $n = CV$ เสมอ'],
+  tags: ['stoichiometry', 'numeric-input'],
+  estimatedSeconds: 120,
+  source: 'original',
+  version: 1,
+}
+```
+
+#### H. Type `complex-mcq` (A-Level Applied Science & Biology — 3-Statement Yes/No)
+
+- `statements` MUST have exact length `3`, unique `id`s (e.g. `'1'`, `'2'`, `'3'`), and `answer: 'yes' | 'no'`.
+- Partial-credit scoring (official MyTCAS): **3/3 = 100%**, **2/3 = 50%**, **0–1/3 = 0%**.
+- Explain each statement `'1'`, `'2'`, `'3'` in `explanation.distractors`.
+
+```ts
+{
+  id: 'alevel-bio-p-cmp-010',
+  exam: 'alevel-bio',
+  pool: 'practice',
+  part: 'part1-bio',
+  section: 'bio-complex',
+  topic: 'การสังเคราะห์ด้วยแสง',
+  subtopic: 'bio-complex-analysis',
+  difficulty: 3,
+  type: 'complex-mcq',
+  stem: 'พิจารณาข้อความต่อไปนี้เกี่ยวกับการสังเคราะห์ด้วยแสงของพืช $C_3$ แล้วเลือก "ใช่" หรือ "ไม่ใช่"',
+  statements: [
+    { id: '1', text: 'ปฏิกิริยาแสงเกิดขึ้นที่เยื่อหุ้มไทลาคอยด์', answer: 'yes' },
+    { id: '2', text: 'วัฏจักรคัลวินเกิดขึ้นในสโตรมาของคลอโรพลาสต์', answer: 'yes' },
+    { id: '3', text: 'แก๊ส $\\text{O}_2$ ที่ปลดปล่อยออกมามีต้นกำเนิดโดยตรงจาก $\\text{CO}_2$', answer: 'no' },
+  ],
+  explanation: {
+    summary: 'ข้อย่อย 1 ใช่, ข้อย่อย 2 ใช่, ข้อย่อย 3 ไม่ใช่ ($\\text{O}_2$ มาจากการแตกตัวของ $\\text{H}_2\\text{O}$)',
+    distractors: {
+      '1': 'ใช่ — เกิดที่เยื่อหุ้มไทลาคอยด์',
+      '2': 'ใช่ — ตรึงคาร์บอนในสโตรมา',
+      '3': 'ไม่ใช่ — $\\text{O}_2$ มาจาก $\\text{H}_2\\text{O}$ ไม่ใช่ $\\text{CO}_2$',
+    },
+  },
+  tips: ['พิจารณาแต่ละข้อย่อยแยกอิสระ ถูก 2/3 ยังได้คะแนน 50%'],
+  tags: ['photosynthesis', 'complex-mcq'],
+  estimatedSeconds: 100,
+  source: 'original',
+  version: 1,
+}
+```
+
+#### I. Lesson Example (`LessonSchema`)
 
 ```ts
 {
@@ -429,7 +586,7 @@ src/
 
 ---
 
-## 5. Frozen Engine & Registry APIs (v1.0)
+## 5. Frozen Engine & Registry APIs (v1.1)
 
 Content writers and downstream feature modules rely on these frozen TypeScript interfaces:
 

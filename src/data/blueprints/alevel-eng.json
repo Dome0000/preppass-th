@@ -1,0 +1,191 @@
+{
+  "exam": "alevel-eng",
+  "code": "A-Level 82",
+  "titleTh": "ภาษาอังกฤษ",
+  "titleEn": "English",
+  "category": "alevel",
+  "accentToken": "sky",
+  "totalItems": 80,
+  "totalTimeMin": 90,
+  "maxScore": 100,
+  "coverageReady": false,
+  "source": "https://www.mytcas.com/blueprint/",
+  "lastVerified": "2026-12-25",
+  "notes": [
+    "ปรนัย 4 ตัวเลือก 80 ข้อ ข้อละ 1.25 คะแนน รวม 100 คะแนน / 90 นาที (เวลาของแต่ละพาร์ตเป็นกรอบเวลาแนะนำรวม 90 นาที)",
+    "โจทย์ บทสนทนา บทความ และตัวเลือกเป็นภาษาอังกฤษ ส่วนคำอธิบาย เฉลย เทคนิค และบทเรียนเป็นภาษาไทย"
+  ],
+  "parts": [
+    {
+      "id": "listening-speaking",
+      "titleTh": "ส่วนที่ 1: ทักษะการฟังและการพูด (Listening & Speaking)",
+      "timeLimitMin": 20,
+      "maxScore": 25,
+      "order": 1,
+      "sections": [
+        {
+          "id": "short-conversations",
+          "titleTh": "บทสนทนาสั้น (Short Conversations)",
+          "itemCount": 12,
+          "choiceCount": 4,
+          "scoringMode": "mcq",
+          "pointsPerItem": 1.25,
+          "order": 1,
+          "subtopics": [
+            {
+              "id": "eng-short-dialogue",
+              "titleTh": "บทสนทนาสั้น 3 สถานการณ์ (สถานการณ์ละ 4 ข้อ)",
+              "targetPracticeCount": 15
+            }
+          ]
+        },
+        {
+          "id": "long-conversations",
+          "titleTh": "บทสนทนายาว (Long Conversations)",
+          "itemCount": 8,
+          "choiceCount": 4,
+          "scoringMode": "mcq",
+          "pointsPerItem": 1.25,
+          "order": 2,
+          "subtopics": [
+            {
+              "id": "eng-long-dialogue",
+              "titleTh": "บทสนทนายาว 1 สถานการณ์ (8 ข้อ)",
+              "targetPracticeCount": 15
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reading",
+      "titleTh": "ส่วนที่ 2: ทักษะการอ่าน (Reading)",
+      "timeLimitMin": 50,
+      "maxScore": 50,
+      "order": 2,
+      "sections": [
+        {
+          "id": "advertisement",
+          "titleTh": "โฆษณาและประกาศ (Advertisement)",
+          "itemCount": 6,
+          "choiceCount": 4,
+          "scoringMode": "mcq",
+          "pointsPerItem": 1.25,
+          "order": 1,
+          "subtopics": [
+            {
+              "id": "eng-ad",
+              "titleTh": "การอ่านโฆษณาและประกาศ (2 ชิ้น × 3 ข้อ)",
+              "targetPracticeCount": 15
+            }
+          ]
+        },
+        {
+          "id": "product-review",
+          "titleTh": "รีวิวสินค้าหรือบริการ (Product / Service Review)",
+          "itemCount": 6,
+          "choiceCount": 4,
+          "scoringMode": "mcq",
+          "pointsPerItem": 1.25,
+          "order": 2,
+          "subtopics": [
+            {
+              "id": "eng-review",
+              "titleTh": "การอ่านรีวิวสินค้าและบริการ (1 เรื่อง × 6 ข้อ)",
+              "targetPracticeCount": 15
+            }
+          ]
+        },
+        {
+          "id": "news-report",
+          "titleTh": "รายงานข่าว (News Report)",
+          "itemCount": 6,
+          "choiceCount": 4,
+          "scoringMode": "mcq",
+          "pointsPerItem": 1.25,
+          "order": 3,
+          "subtopics": [
+            {
+              "id": "eng-news",
+              "titleTh": "การอ่านรายงานข่าว (1 เรื่อง × 6 ข้อ)",
+              "targetPracticeCount": 15
+            }
+          ]
+        },
+        {
+          "id": "visual-reading",
+          "titleTh": "แผนภูมิและสื่อภาพ (Visual Reading)",
+          "itemCount": 6,
+          "choiceCount": 4,
+          "scoringMode": "mcq",
+          "pointsPerItem": 1.25,
+          "order": 4,
+          "subtopics": [
+            {
+              "id": "eng-visual",
+              "titleTh": "การตีความกราฟ ตาราง และอินโฟกราฟิก (2 ภาพ × 3 ข้อ)",
+              "targetPracticeCount": 15
+            }
+          ]
+        },
+        {
+          "id": "general-article",
+          "titleTh": "บทความทั่วไป (General Article)",
+          "itemCount": 16,
+          "choiceCount": 4,
+          "scoringMode": "mcq",
+          "pointsPerItem": 1.25,
+          "order": 5,
+          "subtopics": [
+            {
+              "id": "eng-article",
+              "titleTh": "บทความขนาดยาว 500–600 คำ (2 เรื่อง × 8 ข้อ)",
+              "targetPracticeCount": 15
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "writing",
+      "titleTh": "ส่วนที่ 3: ทักษะการเขียน (Writing)",
+      "timeLimitMin": 20,
+      "maxScore": 25,
+      "order": 3,
+      "sections": [
+        {
+          "id": "text-completion",
+          "titleTh": "เติมคำในบทความ (Text Completion)",
+          "itemCount": 15,
+          "choiceCount": 4,
+          "scoringMode": "mcq",
+          "pointsPerItem": 1.25,
+          "order": 1,
+          "subtopics": [
+            {
+              "id": "eng-text-completion",
+              "titleTh": "ไวยากรณ์และคำศัพท์ในบริบท (3 เรื่อง × 5 ข้อ)",
+              "targetPracticeCount": 15
+            }
+          ]
+        },
+        {
+          "id": "paragraph-organization",
+          "titleTh": "เรียงลำดับประโยคในย่อหน้า (Paragraph Organization)",
+          "itemCount": 5,
+          "choiceCount": 4,
+          "scoringMode": "mcq",
+          "pointsPerItem": 1.25,
+          "order": 2,
+          "subtopics": [
+            {
+              "id": "eng-paragraph-org",
+              "titleTh": "การเชื่อมโยงและจัดเรียงย่อหน้า",
+              "targetPracticeCount": 15
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
