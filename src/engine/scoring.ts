@@ -73,7 +73,9 @@ export function scoreQuestion(
     const given =
       parsed.value !== null
         ? parsed.value
-        : answer.value !== null &&
+        : !parsed.errorKey &&
+            answer.raw.trim() === '' &&
+            answer.value !== null &&
             Number.isFinite(answer.value) &&
             answer.value >= min - 1e-9 &&
             answer.value <= max + 1e-9

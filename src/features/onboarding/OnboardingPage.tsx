@@ -115,7 +115,7 @@ export default function OnboardingPage(): React.ReactElement {
                   key={preset.id}
                   type="button"
                   onClick={() => applyPreset(preset.exams)}
-                  className="min-h-[40px] rounded-xl border border-brand/30 bg-brand-soft/40 px-3 text-xs font-semibold text-brand transition hover:bg-brand-soft"
+                  className="min-h-[44px] rounded-xl border border-brand/30 bg-brand-soft/40 px-3 text-xs font-semibold text-brand transition hover:bg-brand-soft"
                 >
                   {preset.label}
                 </button>

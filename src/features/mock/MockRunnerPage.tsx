@@ -37,6 +37,7 @@ export default function MockRunnerPage(): React.ReactElement {
   const [error, setError] = React.useState<string | null>(null);
   const [paletteOpen, setPaletteOpen] = React.useState(false);
   const [periodicOpen, setPeriodicOpen] = React.useState(false);
+  const [periodicLoaded, setPeriodicLoaded] = React.useState(false);
   const [submitOpen, setSubmitOpen] = React.useState(false);
   const [exitOpen, setExitOpen] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
@@ -50,6 +51,7 @@ export default function MockRunnerPage(): React.ReactElement {
   const announcedMilestonesRef = React.useRef<Set<number>>(new Set());
   const modalOpenRef = React.useRef(false);
   const paletteBtnRef = React.useRef<HTMLButtonElement | null>(null);
+  const periodicBtnRef = React.useRef<HTMLButtonElement | null>(null);
   const submitReturnFocusRef = React.useRef<HTMLButtonElement | null>(null);
   const exitReturnFocusRef = React.useRef<HTMLButtonElement | null>(null);
 
@@ -318,9 +320,11 @@ export default function MockRunnerPage(): React.ReactElement {
       if (!curr || !q) return;
 
       if (e.key === 'ArrowRight') {
+        if (target?.closest('[role="radiogroup"]')) return;
         e.preventDefault();
         handleJump(curr.currentIndex + 1);
       } else if (e.key === 'ArrowLeft') {
+        if (target?.closest('[role="radiogroup"]')) return;
         e.preventDefault();
         handleJump(curr.currentIndex - 1);
       } else if (e.key.toLowerCase() === 'f') {
@@ -363,6 +367,13 @@ export default function MockRunnerPage(): React.ReactElement {
     (acc, q) => acc + countUnansweredItems(q, session.answers[q.id]),
     0,
   );
+  const incompleteComplexCount = questions.filter((q) => {
+    if (q.type !== 'complex-mcq') return false;
+    const ans = session.answers[q.id];
+    if (ans?.kind !== 'complex') return false;
+    const filled = q.statements.filter((st) => Boolean(ans.choices[st.id])).length;
+    return filled > 0 && filled < q.statements.length;
+  }).length;
 
   const totalBlueprintItems = questions.reduce((acc, q) => acc + countQuestionItems(q), 0);
   const timerClock = remainingSec !== null ? formatDurationClock(remainingSec) : '';
@@ -429,10 +440,14 @@ export default function MockRunnerPage(): React.ReactElement {
 
             {hasPeriodicTable ? (
               <Button
+                ref={periodicBtnRef}
                 variant="outline"
                 size="sm"
                 aria-label={STRINGS.periodicTable.triggerBtn}
-                onClick={() => setPeriodicOpen(true)}
+                onClick={() => {
+                  setPeriodicLoaded(true);
+                  setPeriodicOpen(true);
+                }}
                 className="min-w-[44px]"
               >
                 <FlaskConical className="h-4 w-4" />
@@ -597,9 +612,14 @@ export default function MockRunnerPage(): React.ReactElement {
           }}
         >
           {unansweredCount > 0 ? (
-            <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+            <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
               {STRINGS.mock.unansweredWarning} <strong>{unansweredCount}</strong>{' '}
               {STRINGS.common.items}
+            </div>
+          ) : null}
+          {incompleteComplexCount > 0 ? (
+            <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+              {STRINGS.mock.incompleteComplexWarning(incompleteComplexCount)}
             </div>
           ) : null}
           <div className="flex justify-end gap-2">
@@ -648,9 +668,16 @@ export default function MockRunnerPage(): React.ReactElement {
         </DialogContent>
       </Dialog>
 
-      {hasPeriodicTable && periodicOpen ? (
+      {hasPeriodicTable && periodicLoaded ? (
         <React.Suspense fallback={null}>
-          <LazyPeriodicTableDialog open={periodicOpen} onOpenChange={setPeriodicOpen} />
+          <LazyPeriodicTableDialog
+            open={periodicOpen}
+            onOpenChange={setPeriodicOpen}
+            onCloseAutoFocus={(e) => {
+              e.preventDefault();
+              periodicBtnRef.current?.focus();
+            }}
+          />
         </React.Suspense>
       ) : null}
     </div>

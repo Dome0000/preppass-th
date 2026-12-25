@@ -43,6 +43,28 @@ export function ComplexMcqView({
     });
   };
 
+  const handleRadioKeyDown = (
+    e: React.KeyboardEvent<HTMLButtonElement>,
+    statementId: string,
+    currentOpt: 'yes' | 'no',
+  ) => {
+    if (
+      e.key !== 'ArrowLeft' &&
+      e.key !== 'ArrowRight' &&
+      e.key !== 'ArrowUp' &&
+      e.key !== 'ArrowDown'
+    ) {
+      return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+    const nextOpt: 'yes' | 'no' = currentOpt === 'yes' ? 'no' : 'yes';
+    handleSelect(statementId, nextOpt);
+    const group = e.currentTarget.closest('[role="radiogroup"]');
+    const targetBtn = group?.querySelector<HTMLButtonElement>(`[data-opt="${nextOpt}"]`);
+    targetBtn?.focus();
+  };
+
   return (
     <div className="space-y-4">
       <div className="reading-prose font-medium text-ink">
@@ -145,9 +167,12 @@ export function ComplexMcqView({
                       key={opt}
                       type="button"
                       role="radio"
+                      data-opt={opt}
                       aria-checked={isSelected}
+                      tabIndex={isSelected || (!selected && opt === 'yes') ? 0 : -1}
                       disabled={disabled}
                       onClick={() => handleSelect(st.id, opt)}
+                      onKeyDown={(e) => handleRadioKeyDown(e, st.id, opt)}
                       className={cn(
                         'min-h-[44px] min-w-[80px] rounded-xl border px-4 py-2 text-sm font-semibold transition',
                         !showFeedback &&
@@ -156,11 +181,11 @@ export function ComplexMcqView({
                         !showFeedback &&
                           isSelected &&
                           'border-brand-solid bg-brand-solid text-white shadow-sm',
-                        showFeedback && isKeyOpt && 'border-emerald-600 bg-emerald-600 text-white',
+                        showFeedback && isKeyOpt && 'border-emerald-700 bg-emerald-700 text-white',
                         showFeedback &&
                           isSelected &&
                           !isKeyOpt &&
-                          'border-rose-600 bg-rose-600 text-white',
+                          'border-rose-700 bg-rose-700 text-white',
                         showFeedback &&
                           !isSelected &&
                           !isKeyOpt &&

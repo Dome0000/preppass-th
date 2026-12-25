@@ -47,8 +47,10 @@ export default function PracticePage(): React.ReactElement {
   const [bookmarkedIds, setBookmarkedIds] = React.useState<Set<string>>(new Set());
   const [elapsedSec, setElapsedSec] = React.useState(0);
   const [periodicOpen, setPeriodicOpen] = React.useState(false);
+  const [periodicLoaded, setPeriodicLoaded] = React.useState(false);
   const [sessionStats, setSessionStats] = React.useState({ earned: 0, possible: 0, done: 0 });
   const itemStartRef = React.useRef<number>(Date.now());
+  const periodicBtnRef = React.useRef<HTMLButtonElement | null>(null);
 
   const blueprint = getBlueprint(exam);
 
@@ -230,11 +232,15 @@ export default function PracticePage(): React.ReactElement {
           <div className="flex items-center gap-2">
             {hasPeriodicTable ? (
               <Button
+                ref={periodicBtnRef}
                 variant="outline"
                 size="sm"
                 className="min-w-[44px]"
                 aria-label={STRINGS.periodicTable.triggerBtn}
-                onClick={() => setPeriodicOpen(true)}
+                onClick={() => {
+                  setPeriodicLoaded(true);
+                  setPeriodicOpen(true);
+                }}
               >
                 <FlaskConical className="h-4 w-4" />
                 <span className="hidden sm:inline">{STRINGS.periodicTable.triggerBtn}</span>
@@ -319,9 +325,16 @@ export default function PracticePage(): React.ReactElement {
           )}
         </div>
 
-        {hasPeriodicTable && periodicOpen ? (
+        {hasPeriodicTable && periodicLoaded ? (
           <React.Suspense fallback={null}>
-            <LazyPeriodicTableDialog open={periodicOpen} onOpenChange={setPeriodicOpen} />
+            <LazyPeriodicTableDialog
+              open={periodicOpen}
+              onOpenChange={setPeriodicOpen}
+              onCloseAutoFocus={(e) => {
+                e.preventDefault();
+                periodicBtnRef.current?.focus();
+              }}
+            />
           </React.Suspense>
         ) : null}
       </div>

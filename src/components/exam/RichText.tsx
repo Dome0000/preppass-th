@@ -13,8 +13,10 @@ function loadKatex(): Promise<KatexModule> {
   return katexPromise;
 }
 
-const MATH_REGEX = /(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$)/g;
-const BOLD_REGEX = /(\*\*[^*]+\*\*)/g;
+const MATH_REGEX = /(\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)[^$\n]+?(?<!\s|\\)\$(?!\d))/g;
+const HAS_MATH_REGEX = /\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)[^$\n]+?(?<!\s|\\)\$(?!\d)/;
+const BOLD_REGEX = /(\*\*(?:(?!\*\*).)+\*\*)/g;
+const ITALIC_REGEX = /(\*(?![\s*])[^*\n]+?(?<![\s*])\*)/g;
 const CODE_REGEX = /(`[^`\n]+`)/g;
 
 function renderMathPart(part: string, katexMod: KatexModule, key: string): React.ReactNode {
@@ -23,11 +25,12 @@ function renderMathPart(part: string, katexMod: KatexModule, key: string): React
     const html = katexMod.default.renderToString(expr, {
       displayMode: true,
       throwOnError: false,
+      trust: false,
     });
     return (
       <span
         key={key}
-        className="my-2 block overflow-x-auto"
+        className="my-2 block max-w-full overflow-x-auto overflow-y-hidden"
         dangerouslySetInnerHTML={{ __html: html }}
       />
     );
@@ -37,10 +40,62 @@ function renderMathPart(part: string, katexMod: KatexModule, key: string): React
     const html = katexMod.default.renderToString(expr, {
       displayMode: false,
       throwOnError: false,
+      trust: false,
     });
     return <span key={key} dangerouslySetInnerHTML={{ __html: html }} />;
   }
   return <React.Fragment key={key}>{part}</React.Fragment>;
+}
+
+function renderTextWithMath(
+  text: string,
+  katexMod: KatexModule | null,
+  keyPrefix: string,
+): React.ReactNode[] {
+  if (!katexMod) {
+    return [<React.Fragment key={keyPrefix}>{text}</React.Fragment>];
+  }
+  const mathParts = text.split(MATH_REGEX);
+  return mathParts.map((mathPart, mi) => renderMathPart(mathPart, katexMod, `${keyPrefix}-m${mi}`));
+}
+
+function renderInlineFormatting(
+  text: string,
+  katexMod: KatexModule | null,
+  keyPrefix: string,
+): React.ReactNode[] {
+  const nodes: React.ReactNode[] = [];
+  // Split math FIRST (even before KaTeX loads) so asterisks inside LaTeX (e.g. $x^*$)
+  // are never treated as italic markers
+  const mathParts = text.split(MATH_REGEX);
+  mathParts.forEach((segment, si) => {
+    const segKey = `${keyPrefix}-s${si}`;
+    const isMathSegment =
+      (segment.startsWith('$$') && segment.endsWith('$$')) ||
+      (segment.startsWith('$') && segment.endsWith('$') && segment.length > 2);
+    if (isMathSegment) {
+      if (katexMod) {
+        nodes.push(renderMathPart(segment, katexMod, segKey));
+      } else {
+        nodes.push(<React.Fragment key={segKey}>{segment}</React.Fragment>);
+      }
+      return;
+    }
+    const italicParts = segment.split(ITALIC_REGEX);
+    italicParts.forEach((iPart, ii) => {
+      const iKey = `${segKey}-i${ii}`;
+      if (iPart.startsWith('*') && iPart.endsWith('*') && iPart.length > 2) {
+        nodes.push(
+          <em key={iKey} className="italic">
+            {renderTextWithMath(iPart.slice(1, -1), katexMod, iKey)}
+          </em>,
+        );
+      } else if (iPart) {
+        nodes.push(<React.Fragment key={iKey}>{iPart}</React.Fragment>);
+      }
+    });
+  });
+  return nodes;
 }
 
 function renderPlainText(
@@ -63,14 +118,7 @@ function renderPlainText(
       );
       return;
     }
-    if (!katexMod) {
-      nodes.push(<React.Fragment key={key}>{part}</React.Fragment>);
-      return;
-    }
-    const mathParts = part.split(MATH_REGEX);
-    mathParts.forEach((mathPart, mi) => {
-      nodes.push(renderMathPart(mathPart, katexMod, `${key}-m${mi}`));
-    });
+    nodes.push(...renderInlineFormatting(part, katexMod, key));
   });
   return nodes;
 }
@@ -104,7 +152,7 @@ export function RichText({
   text: string;
   className?: string;
 }): React.ReactElement {
-  const hasMath = text.includes('$');
+  const hasMath = React.useMemo(() => HAS_MATH_REGEX.test(text), [text]);
   const [katexMod, setKatexMod] = React.useState<KatexModule | null>(null);
 
   React.useEffect(() => {

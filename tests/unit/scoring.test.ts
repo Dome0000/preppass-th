@@ -590,14 +590,30 @@ describe('Scoring Engine', () => {
       isFullCredit: true,
     });
     expect(scoreQuestion(numQ, { kind: 'numeric', raw: '0012.50', value: 12.5 }).earned).toBe(1);
-    expect(scoreQuestion(numQ, { kind: 'numeric', raw: '12.504', value: 12.504 }).earned).toBe(1);
+    // With decimalPlaces: 2, 3-decimal or invalid raw MUST score 0 even if a stale value is attached
+    expect(scoreQuestion(numQ, { kind: 'numeric', raw: '12.505', value: 12.505 }).earned).toBe(0);
+    expect(scoreQuestion(numQ, { kind: 'numeric', raw: 'abc', value: 12.5 }).earned).toBe(0);
+    // Exact ±0.005 tolerance boundary on a 3-decimal question
+    const tolQ: NumericInputQuestion = { ...numQ, decimalPlaces: 3 as 2, tolerance: 0.005 };
+    expect(scoreQuestion(tolQ, { kind: 'numeric', raw: '12.504', value: 12.504 }).earned).toBe(1);
+    expect(scoreQuestion(tolQ, { kind: 'numeric', raw: '12.505', value: 12.505 }).earned).toBe(1);
+    expect(scoreQuestion(tolQ, { kind: 'numeric', raw: '12.495', value: 12.495 }).earned).toBe(1);
+    expect(scoreQuestion(tolQ, { kind: 'numeric', raw: '12.506', value: 12.506 }).earned).toBe(0);
+    expect(scoreQuestion(numQ, { kind: 'numeric', raw: '  12.5  ', value: 12.5 }).earned).toBe(1);
+    expect(scoreQuestion(numQ, { kind: 'numeric', raw: '   ', value: null }).earned).toBe(0);
     expect(scoreQuestion(numQ, { kind: 'numeric', raw: '12.51', value: 12.51 }).earned).toBe(0);
     expect(scoreQuestion(numQ, { kind: 'numeric', raw: '', value: null }).earned).toBe(0);
     expect(scoreQuestion(numQ, { kind: 'numeric', raw: '-12.5', value: -12.5 }).earned).toBe(0);
     expect(scoreQuestion(numQ, { kind: 'numeric', raw: 'abc', value: null }).earned).toBe(0);
     expect(scoreQuestion(numQ, { kind: 'numeric', raw: '10000', value: 10000 }).earned).toBe(0);
+    const halfQ: NumericInputQuestion = { ...numQ, answerValue: 0.5 };
+    expect(scoreQuestion(halfQ, { kind: 'numeric', raw: '.5', value: 0.5 }).earned).toBe(1);
+    const zeroQ: NumericInputQuestion = { ...numQ, answerValue: 0 };
+    expect(scoreQuestion(zeroQ, { kind: 'numeric', raw: '0', value: 0 }).earned).toBe(1);
+    expect(scoreQuestion(zeroQ, { kind: 'numeric', raw: '0000.00', value: 0 }).earned).toBe(1);
     expect(countAnsweredItems(numQ, { kind: 'numeric', raw: '12.5', value: 12.5 })).toBe(1);
     expect(countAnsweredItems(numQ, { kind: 'numeric', raw: '', value: null })).toBe(0);
+    expect(countAnsweredItems(numQ, { kind: 'numeric', raw: '   ', value: null })).toBe(0);
   });
 
   it('scores complex-mcq with official MyTCAS partial credit (3/3=1.0, 2/3=0.5, <=1/3=0.0)', () => {

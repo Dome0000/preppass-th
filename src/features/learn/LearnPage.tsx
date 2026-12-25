@@ -139,7 +139,7 @@ export default function LearnPage(): React.ReactElement {
             aria-pressed={selectedExam === 'all'}
             onClick={() => handleSelectExam('all')}
             className={cn(
-              'min-h-[40px] rounded-xl border px-3 text-xs font-semibold transition',
+              'min-h-[44px] rounded-xl border px-3 text-xs font-semibold transition',
               selectedExam === 'all'
                 ? 'border-brand bg-brand-soft text-brand'
                 : 'border-border bg-surface text-ink-muted hover:text-ink',
@@ -154,7 +154,7 @@ export default function LearnPage(): React.ReactElement {
               aria-pressed={selectedExam === bp.exam}
               onClick={() => handleSelectExam(bp.exam)}
               className={cn(
-                'min-h-[40px] rounded-xl border px-3 text-xs font-semibold transition',
+                'min-h-[44px] rounded-xl border px-3 text-xs font-semibold transition',
                 selectedExam === bp.exam
                   ? 'border-brand bg-brand-soft text-brand'
                   : 'border-border bg-surface text-ink-muted hover:text-ink',

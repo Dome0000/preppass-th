@@ -135,7 +135,7 @@ export const practiceAnalyticalThinking: Question[] = [
       },
     },
     tips: [
-      'โจทย์ถาม "เพิ่มขึ้นจาก X กี่เปอร์เซ็นต์" ต้องใช้ค่า X เป็นตัวหารเสมอ: $((ใหม่ - เดิม) \\div เดิม) \\times 100\\%$',
+      'โจทย์ถาม "เพิ่มขึ้นจาก X กี่เปอร์เซ็นต์" ต้องใช้ค่า X เป็นตัวหารเสมอ: $((\\text{ใหม่} - \\text{เดิม}) \\div \\text{เดิม}) \\times 100\\%$',
     ],
     tags: ['tpat5', 'analytical', 'chart', 'percentage'],
     estimatedSeconds: 45,

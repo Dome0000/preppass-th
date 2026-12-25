@@ -265,6 +265,7 @@ export const STRINGS = {
     confirmSubmitTitle: 'ยืนยันการส่งข้อสอบ?',
     confirmSubmitDesc: 'เมื่อส่งแล้วจะไม่สามารถกลับไปแก้ไขคำตอบได้',
     unansweredWarning: 'ยังมีข้อที่ไม่ได้ตอบจำนวน',
+    incompleteComplexWarning: (count: number) => `มีข้อแบบเชิงซ้อนที่ตอบไม่ครบ 3 ข้อความจำนวน ${count} ข้อ`,
     confirmSubmitBtn: 'ยืนยันส่งข้อสอบ',
     exitMockTitle: 'ออกจากหน้าสอบชั่วคราว?',
     exitMockDesc: 'คำตอบถูกบันทึกอัตโนมัติแล้ว คุณสามารถกลับมาทำต่อได้ทุกเมื่อ โดยเวลาสอบยังคงนับต่อเนื่องตามเวลาจริง',

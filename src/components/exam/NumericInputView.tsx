@@ -119,7 +119,7 @@ export function NumericInputView({
                 onChange={(e) => handleInputChange(e.target.value)}
                 aria-invalid={Boolean(errorMessage)}
                 className={cn(
-                  'min-h-[48px] w-full rounded-xl border bg-paper px-4 pr-10 font-mono text-lg font-semibold text-ink transition',
+                  'min-h-[48px] w-full rounded-xl border bg-paper px-4 pr-12 font-mono text-lg font-semibold text-ink transition',
                   errorMessage
                     ? 'border-rose-500 ring-1 ring-rose-500'
                     : showFeedback
@@ -136,7 +136,7 @@ export function NumericInputView({
                   size="icon"
                   aria-label={STRINGS.common.clear}
                   onClick={() => handleInputChange('')}
-                  className="absolute right-1 top-1/2 -translate-y-1/2 min-h-[36px] min-w-[36px] p-1"
+                  className="absolute right-0.5 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] p-2"
                 >
                   <X className="h-4 w-4" />
                 </Button>

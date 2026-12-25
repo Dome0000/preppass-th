@@ -392,7 +392,7 @@ export default function DashboardPage(): React.ReactElement {
                 aria-pressed={categoryFilter === cat}
                 onClick={() => setCategoryFilter(cat)}
                 className={cn(
-                  'min-h-[40px] rounded-xl border px-3 text-xs font-semibold transition',
+                  'min-h-[44px] rounded-xl border px-3 text-xs font-semibold transition',
                   categoryFilter === cat
                     ? 'border-brand-solid bg-brand-solid text-white'
                     : 'border-border bg-surface text-ink-muted hover:text-ink',
@@ -432,7 +432,7 @@ export default function DashboardPage(): React.ReactElement {
             return (
               <Card
                 key={bp.exam}
-                className={cn('flex flex-col justify-between border-l-4', accent.border)}
+                className={cn('flex min-w-0 flex-col justify-between border-l-4', accent.border)}
               >
                 <div>
                   <CardHeader>
@@ -501,7 +501,7 @@ export default function DashboardPage(): React.ReactElement {
 
       {/* Weakest Topics + Auto Study Plan */}
       <section className="grid gap-4 lg:grid-cols-2">
-        <Card>
+        <Card className="min-w-0">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <TrendingDown className="h-5 w-5 text-rose-500" />
@@ -539,7 +539,7 @@ export default function DashboardPage(): React.ReactElement {
           )}
         </Card>
 
-        <Card>
+        <Card className="min-w-0">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Sparkles className="h-5 w-5 text-brand" />

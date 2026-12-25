@@ -239,9 +239,11 @@ const CONSTANTS_LIST = [
 export default function PeriodicTableDialog({
   open,
   onOpenChange,
+  onCloseAutoFocus,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onCloseAutoFocus?: (event: Event) => void;
 }): React.ReactElement {
   const [query, setQuery] = React.useState('');
   const [selected, setSelected] = React.useState<ElementInfo>(ELEMENTS[5]); // Carbon default
@@ -296,19 +298,20 @@ export default function PeriodicTableDialog({
       <DialogContent
         title={STRINGS.periodicTable.dialogTitle}
         description={STRINGS.periodicTable.dialogDesc}
+        onCloseAutoFocus={onCloseAutoFocus}
         className="max-w-5xl"
       >
         <Tabs.Root defaultValue="table" className="space-y-4">
           <Tabs.List className="grid grid-cols-2 gap-2 rounded-xl border border-border bg-surface-muted/50 p-1">
             <Tabs.Trigger
               value="table"
-              className="min-h-[40px] rounded-lg px-3 py-1.5 text-xs font-semibold text-ink-muted transition data-[state=active]:bg-brand-solid data-[state=active]:text-white sm:text-sm"
+              className="min-h-[44px] rounded-lg px-3 py-1.5 text-xs font-semibold text-ink-muted transition data-[state=active]:bg-brand-solid data-[state=active]:text-white sm:text-sm"
             >
               {STRINGS.periodicTable.tabTable}
             </Tabs.Trigger>
             <Tabs.Trigger
               value="constants"
-              className="min-h-[40px] rounded-lg px-3 py-1.5 text-xs font-semibold text-ink-muted transition data-[state=active]:bg-brand-solid data-[state=active]:text-white sm:text-sm"
+              className="min-h-[44px] rounded-lg px-3 py-1.5 text-xs font-semibold text-ink-muted transition data-[state=active]:bg-brand-solid data-[state=active]:text-white sm:text-sm"
             >
               {STRINGS.periodicTable.tabConstants}
             </Tabs.Trigger>

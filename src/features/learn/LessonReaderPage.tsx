@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import DOMPurify from 'dompurify';
 import { marked } from 'marked';
 import { AlertTriangle, ArrowLeft, Bookmark, CheckCircle2, Lightbulb, Type } from 'lucide-react';
-import { QuestionRenderer } from '@/components/exam';
+import { QuestionRenderer, RichText } from '@/components/exam';
 import { Badge, Button, Card, ErrorState, LoadingState } from '@/components/ui';
 import { getBlueprint, loadExamContent } from '@/data/registry';
 import { scoreQuestion } from '@/engine/scoring';
@@ -11,6 +11,61 @@ import { db, recordStudyActivityStreak } from '@/lib/db';
 import type { Lesson, Question, QuestionAnswer } from '@/lib/schema';
 import { STRINGS } from '@/lib/strings';
 import { useAppStore } from '@/lib/store';
+
+type KatexModule = typeof import('katex');
+let katexPromise: Promise<KatexModule> | null = null;
+
+function loadKatex(): Promise<KatexModule> {
+  if (!katexPromise) {
+    katexPromise = Promise.all([import('katex'), import('katex/dist/katex.min.css')]).then(
+      ([mod]) => mod,
+    );
+  }
+  return katexPromise;
+}
+
+const MARKDOWN_MATH_REGEX =
+  /(```[\s\S]*?```|`[^`\n]+`|\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)[^$\n]+?(?<!\s|\\)\$(?!\d))/g;
+const HAS_MARKDOWN_MATH_REGEX = /\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)[^$\n]+?(?<!\s|\\)\$(?!\d)/;
+
+function renderMarkdownWithMath(markdown: string, katexMod: KatexModule | null): string {
+  const mathTokens: Array<{ token: string; expr: string; displayMode: boolean }> = [];
+
+  const tokenized = katexMod
+    ? markdown.replace(MARKDOWN_MATH_REGEX, (match) => {
+        if (match.startsWith('`')) return match;
+        const isDisplay = match.startsWith('$$') && match.endsWith('$$');
+        const expr = (isDisplay ? match.slice(2, -2) : match.slice(1, -1)).trim();
+        const token = `PREPPASSMATHTOKEN${mathTokens.length}END`;
+        mathTokens.push({ token, expr, displayMode: isDisplay });
+        return isDisplay ? `\n\n${token}\n\n` : token;
+      })
+    : markdown;
+
+  const rawHtml = marked.parse(tokenized, { async: false });
+  const safeHtml = DOMPurify.sanitize(typeof rawHtml === 'string' ? rawHtml : '');
+  const wrappedTables = safeHtml
+    .replace(/<table/g, '<div class="overflow-x-auto"><table')
+    .replace(/<\/table>/g, '</table></div>');
+
+  if (!katexMod || mathTokens.length === 0) {
+    return wrappedTables;
+  }
+
+  let output = wrappedTables;
+  for (const item of mathTokens) {
+    const rendered = katexMod.default.renderToString(item.expr, {
+      displayMode: item.displayMode,
+      throwOnError: false,
+      trust: false,
+    });
+    const replacement = item.displayMode
+      ? `<div class="my-3 max-w-full overflow-x-auto overflow-y-hidden">${rendered}</div>`
+      : rendered;
+    output = output.replace(item.token, () => replacement);
+  }
+  return output;
+}
 
 export default function LessonReaderPage(): React.ReactElement {
   const { exam, lessonId } = useParams<{ exam: string; lessonId: string }>();
@@ -25,6 +80,18 @@ export default function LessonReaderPage(): React.ReactElement {
   const [isBookmarked, setIsBookmarked] = React.useState(false);
   const [completed, setCompleted] = React.useState(false);
   const [loading, setLoading] = React.useState(true);
+  const [katexMod, setKatexMod] = React.useState<KatexModule | null>(null);
+
+  React.useEffect(() => {
+    if (!lesson || !HAS_MARKDOWN_MATH_REGEX.test(lesson.bodyMarkdown)) return;
+    let active = true;
+    void loadKatex().then((mod) => {
+      if (active) setKatexMod(mod);
+    });
+    return () => {
+      active = false;
+    };
+  }, [lesson]);
 
   React.useEffect(() => {
     let active = true;
@@ -67,9 +134,11 @@ export default function LessonReaderPage(): React.ReactElement {
 
   const sanitizedHtml = React.useMemo(() => {
     if (!lesson) return '';
-    const rawHtml = marked.parse(lesson.bodyMarkdown, { async: false });
-    return DOMPurify.sanitize(typeof rawHtml === 'string' ? rawHtml : '');
-  }, [lesson]);
+    return renderMarkdownWithMath(
+      lesson.bodyMarkdown,
+      HAS_MARKDOWN_MATH_REGEX.test(lesson.bodyMarkdown) ? katexMod : null,
+    );
+  }, [lesson, katexMod]);
 
   const toggleBookmark = async () => {
     if (!lesson) return;
@@ -187,7 +256,9 @@ export default function LessonReaderPage(): React.ReactElement {
           ) : null}
         </div>
         <h1 className="text-2xl font-bold text-ink">{lesson.titleTh}</h1>
-        <p className="mt-2 text-sm text-ink-muted">{lesson.summaryTh}</p>
+        <p className="mt-2 text-sm text-ink-muted">
+          <RichText text={lesson.summaryTh} />
+        </p>
       </Card>
 
       {/* Key Takeaways & Common Traps */}
@@ -199,7 +270,9 @@ export default function LessonReaderPage(): React.ReactElement {
           </h2>
           <ul className="list-disc space-y-1.5 pl-4 text-sm text-ink">
             {lesson.keyTakeaways.map((t, i) => (
-              <li key={i}>{t}</li>
+              <li key={i}>
+                <RichText text={t} />
+              </li>
             ))}
           </ul>
         </Card>
@@ -211,7 +284,9 @@ export default function LessonReaderPage(): React.ReactElement {
           </h2>
           <ul className="list-disc space-y-1.5 pl-4 text-sm text-ink">
             {lesson.commonTraps.map((t, i) => (
-              <li key={i}>{t}</li>
+              <li key={i}>
+                <RichText text={t} />
+              </li>
             ))}
           </ul>
         </Card>
