@@ -26,10 +26,10 @@ export default defineConfig(({ mode }) => {
         ],
         manifest: {
           id: base,
-          name: 'PrepPass TH — เตรียมสอบ TCAS TGAT / TPAT / A-Level',
+          name: 'PrepPass TH — เตรียมสอบ TCAS TGAT / TPAT / A-Level (12 วิชา)',
           short_name: 'PrepPass TH',
           description:
-            'แอปเตรียมสอบ TCAS ครบ 12 วิชา (TGAT1-3, TPAT1 กสพท, TPAT5 และ A-Level 7 วิชา) พร้อมบทเรียน ฝึกทำแยกบท และข้อสอบจำลองออฟไลน์',
+            'แอปเตรียมสอบ TCAS ครบ 12 วิชา (TGAT1-3, TPAT1 กสพท, TPAT5 และ A-Level 7 วิชา: คณิต 1, อังกฤษ, สังคม, ไทย, วิทย์ประยุกต์, เคมี, ชีววิทยา) พร้อมบทเรียน ฝึกทำแยกบท และข้อสอบจำลองออฟไลน์',
           lang: 'th',
           dir: 'ltr',
           categories: ['education', 'productivity'],
