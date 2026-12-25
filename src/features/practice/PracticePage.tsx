@@ -1,6 +1,15 @@
 import * as React from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ArrowRight, Bookmark, CheckCircle2, Clock, Play, RotateCcw, Target } from 'lucide-react';
+import {
+  ArrowRight,
+  Bookmark,
+  CheckCircle2,
+  Clock,
+  FlaskConical,
+  Play,
+  RotateCcw,
+  Target,
+} from 'lucide-react';
 import { QuestionRenderer } from '@/components/exam';
 import { Badge, Button, Card, EmptyState, LoadingState, ProgressBar } from '@/components/ui';
 import { getAllBlueprints, getBlueprint, loadExamContent } from '@/data/registry';
@@ -11,6 +20,8 @@ import type { ExamId, Question, QuestionAnswer } from '@/lib/schema';
 import { STRINGS } from '@/lib/strings';
 import { useAppStore } from '@/lib/store';
 import { formatDurationClock } from '@/lib/utils';
+
+const LazyPeriodicTableDialog = React.lazy(() => import('@/components/exam/PeriodicTableDialog'));
 
 export default function PracticePage(): React.ReactElement {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -35,6 +46,7 @@ export default function PracticePage(): React.ReactElement {
   const [checkedMap, setCheckedMap] = React.useState<Record<string, boolean>>({});
   const [bookmarkedIds, setBookmarkedIds] = React.useState<Set<string>>(new Set());
   const [elapsedSec, setElapsedSec] = React.useState(0);
+  const [periodicOpen, setPeriodicOpen] = React.useState(false);
   const [sessionStats, setSessionStats] = React.useState({ earned: 0, possible: 0, done: 0 });
   const itemStartRef = React.useRef<number>(Date.now());
 
@@ -207,6 +219,7 @@ export default function PracticePage(): React.ReactElement {
     const isChecked = Boolean(checkedMap[currentQ.id]);
     const hasAnswer = isQuestionAnswered(currentQ, answers[currentQ.id]);
     const isBookmarked = bookmarkedIds.has(currentQ.id);
+    const hasPeriodicTable = blueprint?.referenceSheet === 'periodic-table';
 
     return (
       <div className="mx-auto max-w-4xl space-y-5">
@@ -215,6 +228,18 @@ export default function PracticePage(): React.ReactElement {
             {STRINGS.common.back}
           </Button>
           <div className="flex items-center gap-2">
+            {hasPeriodicTable ? (
+              <Button
+                variant="outline"
+                size="sm"
+                className="min-w-[44px]"
+                aria-label={STRINGS.periodicTable.triggerBtn}
+                onClick={() => setPeriodicOpen(true)}
+              >
+                <FlaskConical className="h-4 w-4" />
+                <span className="hidden sm:inline">{STRINGS.periodicTable.triggerBtn}</span>
+              </Button>
+            ) : null}
             {settings.showPracticeTimer ? (
               <Badge>
                 <Clock className="h-3.5 w-3.5" />
@@ -293,6 +318,12 @@ export default function PracticePage(): React.ReactElement {
             </Button>
           )}
         </div>
+
+        {hasPeriodicTable && periodicOpen ? (
+          <React.Suspense fallback={null}>
+            <LazyPeriodicTableDialog open={periodicOpen} onOpenChange={setPeriodicOpen} />
+          </React.Suspense>
+        ) : null}
       </div>
     );
   }

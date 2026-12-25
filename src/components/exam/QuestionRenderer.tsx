@@ -2,9 +2,11 @@ import * as React from 'react';
 import { Lightbulb } from 'lucide-react';
 import type { Question, QuestionAnswer } from '@/lib/schema';
 import { STRINGS } from '@/lib/strings';
+import { ComplexMcqView } from './ComplexMcqView';
 import { FigureMcqView } from './FigureMcqView';
 import { LinkageView } from './LinkageView';
 import { McqChoices } from './McqView';
+import { NumericInputView } from './NumericInputView';
 import { PassageGroupView } from './PassageGroupView';
 import { RichText } from './RichText';
 import { WeightedSjtView } from './WeightedSjtView';
@@ -83,6 +85,26 @@ export function QuestionRenderer({
 
       {question.type === 'linkage' ? (
         <LinkageView
+          question={question}
+          answer={answer}
+          showFeedback={showFeedback}
+          disabled={disabled}
+          onChange={onChange}
+        />
+      ) : null}
+
+      {question.type === 'numeric-input' ? (
+        <NumericInputView
+          question={question}
+          answer={answer}
+          showFeedback={showFeedback}
+          disabled={disabled}
+          onChange={onChange}
+        />
+      ) : null}
+
+      {question.type === 'complex-mcq' ? (
+        <ComplexMcqView
           question={question}
           answer={answer}
           showFeedback={showFeedback}

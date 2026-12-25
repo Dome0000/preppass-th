@@ -7,12 +7,13 @@ import {
   CheckCircle2,
   Clock,
   Flag,
+  FlaskConical,
   LayoutGrid,
   LogOut,
 } from 'lucide-react';
 import { QuestionPalette, QuestionRenderer } from '@/components/exam';
 import { Badge, Button, Dialog, DialogContent, ErrorState, LoadingState } from '@/components/ui';
-import { loadMultipleExamContents } from '@/data/registry';
+import { getBlueprint, loadMultipleExamContents } from '@/data/registry';
 import { countAnsweredItems, countQuestionItems, countUnansweredItems } from '@/engine/scoring';
 import { finalizeAndPersistSession } from '@/engine/sessionPersistence';
 import { computeRemainingExactSeconds, isFiveMinuteWarning, isTimeUp } from '@/engine/timer';
@@ -21,6 +22,8 @@ import type { ExamSessionRecord, Question, QuestionAnswer } from '@/lib/schema';
 import { STRINGS } from '@/lib/strings';
 import { useAppStore } from '@/lib/store';
 import { cn, formatDurationClock } from '@/lib/utils';
+
+const LazyPeriodicTableDialog = React.lazy(() => import('@/components/exam/PeriodicTableDialog'));
 
 export default function MockRunnerPage(): React.ReactElement {
   const { sessionId } = useParams<{ sessionId: string }>();
@@ -33,6 +36,7 @@ export default function MockRunnerPage(): React.ReactElement {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [paletteOpen, setPaletteOpen] = React.useState(false);
+  const [periodicOpen, setPeriodicOpen] = React.useState(false);
   const [submitOpen, setSubmitOpen] = React.useState(false);
   const [exitOpen, setExitOpen] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
@@ -51,7 +55,7 @@ export default function MockRunnerPage(): React.ReactElement {
 
   sessionRef.current = session;
   questionsRef.current = questions;
-  modalOpenRef.current = submitOpen || exitOpen || paletteOpen;
+  modalOpenRef.current = submitOpen || exitOpen || paletteOpen || periodicOpen;
 
   const getLiveRemainingExact = React.useCallback((nowMs: number = Date.now()): number | null => {
     if (deadlineMsRef.current === null) return null;
@@ -362,6 +366,7 @@ export default function MockRunnerPage(): React.ReactElement {
 
   const totalBlueprintItems = questions.reduce((acc, q) => acc + countQuestionItems(q), 0);
   const timerClock = remainingSec !== null ? formatDurationClock(remainingSec) : '';
+  const hasPeriodicTable = getBlueprint(session.exam)?.referenceSheet === 'periodic-table';
 
   return (
     <div className="flex min-h-screen flex-col bg-paper">
@@ -420,6 +425,19 @@ export default function MockRunnerPage(): React.ReactElement {
                 <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{timerClock}</span>
               </div>
+            ) : null}
+
+            {hasPeriodicTable ? (
+              <Button
+                variant="outline"
+                size="sm"
+                aria-label={STRINGS.periodicTable.triggerBtn}
+                onClick={() => setPeriodicOpen(true)}
+                className="min-w-[44px]"
+              >
+                <FlaskConical className="h-4 w-4" />
+                <span className="hidden md:inline">{STRINGS.periodicTable.triggerBtn}</span>
+              </Button>
             ) : null}
 
             <Button
@@ -629,6 +647,12 @@ export default function MockRunnerPage(): React.ReactElement {
           </div>
         </DialogContent>
       </Dialog>
+
+      {hasPeriodicTable && periodicOpen ? (
+        <React.Suspense fallback={null}>
+          <LazyPeriodicTableDialog open={periodicOpen} onOpenChange={setPeriodicOpen} />
+        </React.Suspense>
+      ) : null}
     </div>
   );
 }

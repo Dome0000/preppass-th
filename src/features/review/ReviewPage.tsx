@@ -269,7 +269,9 @@ export default function ReviewPage(): React.ReactElement {
               ? q.stimulus.body
               : q.type === 'linkage'
                 ? q.passageTitle
-                : q.stem;
+                : q.type === 'complex-mcq'
+                  ? `${q.stem} ${q.statements.map((s) => s.text).join(' ')}`
+                  : q.stem;
           return (
             text.toLowerCase().includes(qLower) ||
             q.topic.toLowerCase().includes(qLower) ||
