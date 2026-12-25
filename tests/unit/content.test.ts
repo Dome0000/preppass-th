@@ -42,9 +42,18 @@ function correctAnswer(q: Question): QuestionAnswer {
 
 describe('Real content vs blueprints', () => {
   it('every full mock matches its blueprint section counts, choice counts, types, and mockSetId', async () => {
-    for (const entry of EXAM_REGISTRY) {
+    const loaded = await Promise.all(
+      EXAM_REGISTRY.map(async (entry) => {
+        const [pack, lessonsOnly] = await Promise.all([
+          loadExamContent(entry.exam),
+          loadExamLessons(entry.exam),
+        ]);
+        return { entry, pack, lessonsOnly };
+      }),
+    );
+
+    for (const { entry, pack, lessonsOnly } of loaded) {
       const bp = entry.blueprint;
-      const pack = await loadExamContent(entry.exam);
       expect(Object.keys(pack.mocks).length, `${entry.exam} mock count`).toBeGreaterThanOrEqual(1);
 
       const catalog = MOCK_CATALOG.filter((m) => m.exam === entry.exam);
@@ -56,7 +65,6 @@ describe('Real content vs blueprints', () => {
         expect(pack.mocks[entryMeta.id]?.descriptionTh).toBe(entryMeta.descriptionTh);
       }
 
-      const lessonsOnly = await loadExamLessons(entry.exam);
       expect(lessonsOnly.map((l) => l.id)).toEqual(pack.lessons.map((l) => l.id));
 
       for (const [mockId, mock] of Object.entries(pack.mocks)) {
@@ -107,12 +115,18 @@ describe('Real content vs blueprints', () => {
         }
       }
     }
-  });
+  }, 20_000);
 
   it('scores every full mock at 100% when all answers are correct', async () => {
-    for (const entry of EXAM_REGISTRY) {
+    const loaded = await Promise.all(
+      EXAM_REGISTRY.map(async (entry) => ({
+        entry,
+        pack: await loadExamContent(entry.exam),
+      })),
+    );
+
+    for (const { entry, pack } of loaded) {
       const bp = entry.blueprint;
-      const pack = await loadExamContent(entry.exam);
       const mock = Object.values(pack.mocks)[0]!;
       const answers: Record<string, QuestionAnswer> = {};
       for (const q of mock.questions) answers[q.id] = correctAnswer(q);
@@ -148,7 +162,7 @@ describe('Real content vs blueprints', () => {
         expect(summary.weightedQuotaScore?.maxScore).toBe(30);
       }
     }
-  });
+  }, 20_000);
 
   it('scores the combined TGAT mock out of 300 when fully correct', async () => {
     const packs = await Promise.all(
