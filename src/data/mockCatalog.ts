@@ -57,9 +57,10 @@ export const MOCK_CATALOG: MockCatalogEntry[] = [
   },
   {
     exam: 'alevel-eng',
-    id: 'alevel-eng-seed-1',
-    titleTh: 'A-Level 82 ภาษาอังกฤษ — ชุดตัวอย่าง (Seed)',
-    descriptionTh: 'ชุดตัวอย่างครบทั้งบทสนทนา การอ่านบทความ/ภาพ และทักษะการเขียน (ปรนัย 4 ตัวเลือก)',
+    id: 'alevel-eng-mock-1',
+    titleTh: 'A-Level 82 ภาษาอังกฤษ — ชุดสอบจำลองเต็มรูปแบบ #1 (80 ข้อ / 90 นาที)',
+    descriptionTh:
+      'ชุดสอบจำลองเสมือนจริงตรงตาม Blueprint ทปอ. ครบ 80 ข้อ / 100 คะแนน (ปรนัย 4 ตัวเลือก ข้อละ 1.25 คะแนน) ครอบคลุม Listening & Speaking 20 ข้อ, Reading 5 ประเภทสื่อ 40 ข้อ และ Writing 20 ข้อ (แยกขาดจากคลังฝึกทำ)',
   },
   {
     exam: 'alevel-soc',
