@@ -27,6 +27,16 @@ function correctAnswer(q: Question): QuestionAnswer {
     }
     return { kind: 'passage', subAnswers };
   }
+  if (q.type === 'numeric-input') {
+    return { kind: 'numeric', raw: String(q.answerValue), value: q.answerValue };
+  }
+  if (q.type === 'complex-mcq') {
+    const choices: Record<string, 'yes' | 'no'> = {};
+    for (const st of q.statements) {
+      choices[st.id] = st.answer;
+    }
+    return { kind: 'complex', choices };
+  }
   return { kind: 'linkage', links: q.answerKey };
 }
 
@@ -51,7 +61,11 @@ describe('Real content vs blueprints', () => {
 
       for (const [mockId, mock] of Object.entries(pack.mocks)) {
         const totalItems = mock.questions.reduce((sum, q) => sum + countQuestionItems(q), 0);
-        expect(totalItems, `${entry.exam}/${mockId} total items`).toBe(bp.totalItems);
+        if (bp.coverageReady) {
+          expect(totalItems, `${entry.exam}/${mockId} total items`).toBe(bp.totalItems);
+        } else {
+          expect(totalItems, `${entry.exam}/${mockId} seed items`).toBeGreaterThan(0);
+        }
 
         const ids = new Set<string>();
         for (const q of mock.questions) {
@@ -81,12 +95,14 @@ describe('Real content vs blueprints', () => {
           }
         }
 
-        for (const part of bp.parts) {
-          for (const sec of part.sections) {
-            const count = mock.questions
-              .filter((q) => q.part === part.id && q.section === sec.id)
-              .reduce((sum, q) => sum + countQuestionItems(q), 0);
-            expect(count, `${entry.exam}/${mockId}/${sec.id}`).toBe(sec.itemCount);
+        if (bp.coverageReady) {
+          for (const part of bp.parts) {
+            for (const sec of part.sections) {
+              const count = mock.questions
+                .filter((q) => q.part === part.id && q.section === sec.id)
+                .reduce((sum, q) => sum + countQuestionItems(q), 0);
+              expect(count, `${entry.exam}/${mockId}/${sec.id}`).toBe(sec.itemCount);
+            }
           }
         }
       }
@@ -122,8 +138,11 @@ describe('Real content vs blueprints', () => {
       expect(summary.officialScore, entry.exam).toBe(bp.maxScore);
       expect(summary.officialMaxScore, entry.exam).toBe(bp.maxScore);
       expect(summary.scaled100, entry.exam).toBe(100);
-      expect(summary.answeredCount, entry.exam).toBe(bp.totalItems);
-      expect(summary.totalQuestions, entry.exam).toBe(bp.totalItems);
+      const expectedItems = bp.coverageReady
+        ? bp.totalItems
+        : mock.questions.reduce((sum, q) => sum + countQuestionItems(q), 0);
+      expect(summary.answeredCount, entry.exam).toBe(expectedItems);
+      expect(summary.totalQuestions, entry.exam).toBe(expectedItems);
       if (entry.exam === 'tpat1') {
         expect(summary.weightedQuotaScore?.score).toBe(30);
         expect(summary.weightedQuotaScore?.maxScore).toBe(30);

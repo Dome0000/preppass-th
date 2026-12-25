@@ -16,7 +16,8 @@ export function generateStudyPlan(
   history: ItemHistoryRecord[],
   blueprints: ExamBlueprint[],
 ): StudyPlanItem[] {
-  const daysLeft = daysUntil(profile.examDate);
+  const tgatDaysLeft = daysUntil(profile.examDate);
+  const alevelDaysLeft = daysUntil(profile.alevelExamDate ?? profile.examDate);
   const targetBlueprints = blueprints.filter((bp) => profile.targetExams.includes(bp.exam));
   const activeBlueprints = targetBlueprints.length > 0 ? targetBlueprints : blueprints.slice(0, 3);
 
@@ -70,10 +71,11 @@ export function generateStudyPlan(
   // Ensure every target exam has a scheduled touchpoint
   for (const bp of activeBlueprints) {
     if (items.length >= 4) break;
+    const examDaysLeft = bp.category === 'alevel' ? alevelDaysLeft : tgatDaysLeft;
     const examHistory = history.filter((h) => h.exam === bp.exam);
     const urgencyNote =
-      daysLeft !== null && daysLeft <= 30 && daysLeft > 0
-        ? STRINGS.dashboard.studyPlanUrgencyMock(daysLeft)
+      examDaysLeft !== null && examDaysLeft <= 30 && examDaysLeft > 0
+        ? STRINGS.dashboard.studyPlanUrgencyMock(examDaysLeft)
         : examHistory.length === 0
           ? STRINGS.dashboard.studyPlanUrgencyNotStarted
           : STRINGS.dashboard.studyPlanUrgencyKeepGoing(examHistory.length);
@@ -82,12 +84,13 @@ export function generateStudyPlan(
       exam: bp.exam,
       examCode: bp.code,
       focusLabelTh:
-        daysLeft !== null && daysLeft <= 30
+        examDaysLeft !== null && examDaysLeft <= 30
           ? STRINGS.dashboard.studyPlanActionMock(bp.code)
           : STRINGS.dashboard.studyPlanActionPractice(bp.code),
       reasonTh: urgencyNote,
       recommendedItems: Math.max(5, Math.round(profile.dailyGoal / activeBlueprints.length)),
-      actionPath: daysLeft !== null && daysLeft <= 30 ? '/mock' : `/practice?exam=${bp.exam}`,
+      actionPath:
+        examDaysLeft !== null && examDaysLeft <= 30 ? '/mock' : `/practice?exam=${bp.exam}`,
     });
   }
 

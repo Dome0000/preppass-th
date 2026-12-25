@@ -39,9 +39,21 @@ class PrepPassDB extends Dexie {
 
 export const db = new PrepPassDB();
 
+function normalizeProfile(profile: UserProfile): UserProfile {
+  return {
+    ...DEFAULT_PROFILE,
+    ...profile,
+    alevelExamDate: profile.alevelExamDate ?? DEFAULT_PROFILE.alevelExamDate,
+    targetScores: {
+      ...DEFAULT_PROFILE.targetScores,
+      ...profile.targetScores,
+    },
+  };
+}
+
 export async function getOrCreateProfile(): Promise<UserProfile> {
   const existing = await db.profile.get('default');
-  if (existing) return existing;
+  if (existing) return normalizeProfile(existing);
   await db.profile.put(DEFAULT_PROFILE);
   return DEFAULT_PROFILE;
 }
@@ -133,7 +145,7 @@ export async function importAllData(rawJson: string): Promise<void> {
         db.lessonProgress.clear(),
       ]);
 
-      if (payload.profile) await db.profile.put(payload.profile);
+      if (payload.profile) await db.profile.put(normalizeProfile(payload.profile));
       if (payload.settings) await db.settings.put(payload.settings);
       if (payload.sessions.length) {
         await db.sessions.bulkPut(payload.sessions as ExamSessionRecord[]);

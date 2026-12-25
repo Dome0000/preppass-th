@@ -21,6 +21,13 @@
   --color-exam-tgat3: 15 118 110; /* #0F766E teal-700 */
   --color-exam-tpat1: 190 18 60; /* #BE123C rose-700 */
   --color-exam-tpat5: 180 83 9; /* #B45309 amber-700 */
+  --color-exam-alevel-math1: 67 56 202; /* #4338CA indigo-700 */
+  --color-exam-alevel-eng: 3 105 161; /* #0369A1 sky-700 */
+  --color-exam-alevel-soc: 194 65 12; /* #C2410C orange-700 */
+  --color-exam-alevel-thai: 162 28 175; /* #A21CAF fuchsia-700 */
+  --color-exam-alevel-sci: 14 116 144; /* #0E7490 cyan-700 */
+  --color-exam-alevel-chem: 51 65 85; /* #334155 slate-700 */
+  --color-exam-alevel-bio: 4 120 87; /* #047857 emerald-700 */
 
   /* Reading Font Scale */
   --reading-font-size: 1rem;
@@ -47,6 +54,13 @@
   --color-exam-tgat3: 45 212 191; /* teal-400 */
   --color-exam-tpat1: 251 113 133; /* rose-400 */
   --color-exam-tpat5: 251 191 36; /* amber-400 */
+  --color-exam-alevel-math1: 129 140 248; /* indigo-400 */
+  --color-exam-alevel-eng: 56 189 248; /* sky-400 */
+  --color-exam-alevel-soc: 251 146 60; /* orange-400 */
+  --color-exam-alevel-thai: 232 121 249; /* fuchsia-400 */
+  --color-exam-alevel-sci: 34 211 238; /* cyan-400 */
+  --color-exam-alevel-chem: 148 163 184; /* slate-400 */
+  --color-exam-alevel-bio: 52 211 153; /* emerald-400 */
 }
 
 [data-font-size='sm'] {

@@ -20,6 +20,7 @@ export interface ExamRegistryEntry {
   exam: ExamId;
   blueprint: ExamBlueprint;
   loadContent: () => Promise<ExamContentPack>;
+  loadLessons: () => Promise<Lesson[]>;
 }
 
 const packCache = new Map<ExamId, Promise<ExamContentPack>>();
@@ -37,26 +38,31 @@ export const EXAM_REGISTRY: ExamRegistryEntry[] = [
     exam: 'tgat1',
     blueprint: tgat1Blueprint as ExamBlueprint,
     loadContent: () => import('../content/tgat1/index').then((m) => m.tgat1Pack),
+    loadLessons: () => import('../content/tgat1/lessons').then((m) => m.tgat1Lessons),
   },
   {
     exam: 'tgat2',
     blueprint: tgat2Blueprint as ExamBlueprint,
     loadContent: () => import('../content/tgat2/index').then((m) => m.tgat2Pack),
+    loadLessons: () => import('../content/tgat2/lessons').then((m) => m.tgat2Lessons),
   },
   {
     exam: 'tgat3',
     blueprint: tgat3Blueprint as ExamBlueprint,
     loadContent: () => import('../content/tgat3/index').then((m) => m.tgat3Pack),
+    loadLessons: () => import('../content/tgat3/lessons').then((m) => m.tgat3Lessons),
   },
   {
     exam: 'tpat1',
     blueprint: tpat1Blueprint as ExamBlueprint,
     loadContent: () => import('../content/tpat1/index').then((m) => m.tpat1Pack),
+    loadLessons: () => import('../content/tpat1/lessons').then((m) => m.tpat1Lessons),
   },
   {
     exam: 'tpat5',
     blueprint: tpat5Blueprint as ExamBlueprint,
     loadContent: () => import('../content/tpat5/index').then((m) => m.tpat5Pack),
+    loadLessons: () => import('../content/tpat5/lessons').then((m) => m.tpat5Lessons),
   },
 ];
 
@@ -124,26 +130,11 @@ export async function loadMultipleExamContents(exams: ExamId[]): Promise<ExamCon
 export function loadExamLessons(exam: ExamId): Promise<Lesson[]> {
   const cached = lessonCache.get(exam);
   if (cached) return cached;
-  let promise: Promise<Lesson[]>;
-  switch (exam) {
-    case 'tgat1':
-      promise = import('../content/tgat1/lessons').then((m) => m.tgat1Lessons);
-      break;
-    case 'tgat2':
-      promise = import('../content/tgat2/lessons').then((m) => m.tgat2Lessons);
-      break;
-    case 'tgat3':
-      promise = import('../content/tgat3/lessons').then((m) => m.tgat3Lessons);
-      break;
-    case 'tpat1':
-      promise = import('../content/tpat1/lessons').then((m) => m.tpat1Lessons);
-      break;
-    case 'tpat5':
-      promise = import('../content/tpat5/lessons').then((m) => m.tpat5Lessons);
-      break;
-    default:
-      return Promise.reject(new Error(`Unknown exam: ${exam}`));
+  const entry = EXAM_REGISTRY.find((e) => e.exam === exam);
+  if (!entry) {
+    return Promise.reject(new Error(`Unknown exam: ${exam}`));
   }
+  const promise = entry.loadLessons();
   lessonCache.set(exam, promise);
   return promise;
 }

@@ -1,9 +1,34 @@
 import { z } from 'zod';
 
-export const AccentTokenSchema = z.enum(['blue', 'violet', 'teal', 'rose', 'amber']);
+export const AccentTokenSchema = z.enum([
+  'blue',
+  'violet',
+  'teal',
+  'rose',
+  'amber',
+  'indigo',
+  'emerald',
+  'cyan',
+  'orange',
+  'fuchsia',
+  'sky',
+  'slate',
+]);
 export type AccentToken = z.infer<typeof AccentTokenSchema>;
 
-export const ScoringModeSchema = z.enum(['mcq', 'weighted-sjt', 'linkage']);
+export const ExamCategorySchema = z.enum(['tgat', 'tpat', 'alevel']);
+export type ExamCategory = z.infer<typeof ExamCategorySchema>;
+
+export const ReferenceSheetSchema = z.enum(['periodic-table']);
+export type ReferenceSheet = z.infer<typeof ReferenceSheetSchema>;
+
+export const ScoringModeSchema = z.enum([
+  'mcq',
+  'weighted-sjt',
+  'linkage',
+  'numeric-input',
+  'complex-mcq',
+]);
 export type ScoringMode = z.infer<typeof ScoringModeSchema>;
 
 export const BlueprintSubtopicSchema = z.object({
@@ -19,6 +44,7 @@ export const BlueprintSectionSchema = z.object({
   timeLimitMin: z.number().positive().optional(),
   choiceCount: z.number().int().min(0).max(5),
   scoringMode: ScoringModeSchema,
+  pointsPerItem: z.number().positive().optional(),
   order: z.number().int().positive(),
   subtopics: z.array(BlueprintSubtopicSchema).min(1),
 });
@@ -37,7 +63,9 @@ export const ExamBlueprintSchema = z.object({
   code: z.string().min(1),
   titleTh: z.string().min(1),
   titleEn: z.string().min(1),
+  category: ExamCategorySchema.default('tgat'),
   accentToken: AccentTokenSchema,
+  referenceSheet: ReferenceSheetSchema.optional(),
   totalItems: z.number().int().positive(),
   totalTimeMin: z.number().positive(),
   maxScore: z.number().positive(),
@@ -69,7 +97,20 @@ export const ExamBlueprintSchema = z.object({
 export type ExamBlueprint = z.infer<typeof ExamBlueprintSchema>;
 export type BlueprintPart = z.infer<typeof BlueprintPartSchema>;
 export type BlueprintSection = z.infer<typeof BlueprintSectionSchema>;
-export type ExamId = 'tgat1' | 'tgat2' | 'tgat3' | 'tpat1' | 'tpat5' | (string & {});
+export type ExamId =
+  | 'tgat1'
+  | 'tgat2'
+  | 'tgat3'
+  | 'tpat1'
+  | 'tpat5'
+  | 'alevel-math1'
+  | 'alevel-eng'
+  | 'alevel-soc'
+  | 'alevel-thai'
+  | 'alevel-sci'
+  | 'alevel-chem'
+  | 'alevel-bio'
+  | (string & {});
 
 export const ChoiceSchema = z
   .object({
@@ -181,12 +222,42 @@ export const LinkageQuestionSchema = BaseQuestionSchema.extend({
   answerKey: z.record(z.string(), z.array(LinkageLinkSchema).min(1).max(4)),
 });
 
+export const NumericInputQuestionSchema = BaseQuestionSchema.extend({
+  type: z.literal('numeric-input'),
+  stem: z.string().min(1),
+  figureSvg: z.string().min(10).optional(),
+  figureAltTh: z.string().min(3).optional(),
+  answerValue: z.number().min(0).max(9999.99),
+  tolerance: z.number().min(0).max(1).optional(),
+  unitTh: z.string().min(1).optional(),
+  decimalPlaces: z.number().int().min(0).max(2).optional(),
+  minValue: z.number().min(0).optional(),
+  maxValue: z.number().max(9999.99).optional(),
+});
+
+export const ComplexMcqStatementSchema = z.object({
+  id: z.string().min(1),
+  text: z.string().min(1),
+  answer: z.enum(['yes', 'no']),
+});
+export type ComplexMcqStatement = z.infer<typeof ComplexMcqStatementSchema>;
+
+export const ComplexMcqQuestionSchema = BaseQuestionSchema.extend({
+  type: z.literal('complex-mcq'),
+  stem: z.string().min(1),
+  figureSvg: z.string().min(10).optional(),
+  figureAltTh: z.string().min(3).optional(),
+  statements: z.array(ComplexMcqStatementSchema).length(3),
+});
+
 export const QuestionSchema = z.discriminatedUnion('type', [
   McqQuestionSchema,
   PassageGroupQuestionSchema,
   FigureMcqQuestionSchema,
   WeightedSjtQuestionSchema,
   LinkageQuestionSchema,
+  NumericInputQuestionSchema,
+  ComplexMcqQuestionSchema,
 ]);
 
 export type Question = z.infer<typeof QuestionSchema>;
@@ -195,6 +266,8 @@ export type PassageGroupQuestion = z.infer<typeof PassageGroupQuestionSchema>;
 export type FigureMcqQuestion = z.infer<typeof FigureMcqQuestionSchema>;
 export type WeightedSjtQuestion = z.infer<typeof WeightedSjtQuestionSchema>;
 export type LinkageQuestion = z.infer<typeof LinkageQuestionSchema>;
+export type NumericInputQuestion = z.infer<typeof NumericInputQuestionSchema>;
+export type ComplexMcqQuestion = z.infer<typeof ComplexMcqQuestionSchema>;
 
 export const LessonFrontmatterSchema = z.object({
   id: z.string().min(3),
@@ -220,13 +293,16 @@ export type QuestionAnswer =
   | { kind: 'single'; choiceId: string }
   | { kind: 'multi'; choiceIds: string[] }
   | { kind: 'passage'; subAnswers: Record<string, string> }
-  | { kind: 'linkage'; links: Record<string, LinkageLink[]> };
+  | { kind: 'linkage'; links: Record<string, LinkageLink[]> }
+  | { kind: 'numeric'; raw: string; value: number | null }
+  | { kind: 'complex'; choices: Record<string, 'yes' | 'no'> };
 
 export const UserProfileSchema = z.object({
   id: z.literal('default'),
   onboardingDone: z.boolean(),
   targetExams: z.array(z.string()),
-  examDate: z.string(), // YYYY-MM-DD
+  examDate: z.string(), // YYYY-MM-DD (TGAT / TPAT)
+  alevelExamDate: z.string().optional(), // YYYY-MM-DD (A-Level)
   dailyGoal: z.number().int().min(5).max(200),
   targetScores: z.record(z.string(), z.number().min(0).max(300)),
   currentStreak: z.number().int().min(0),
@@ -354,6 +430,8 @@ export const QuestionAnswerSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('multi'), choiceIds: z.array(z.string()) }),
   z.object({ kind: z.literal('passage'), subAnswers: z.record(z.string(), z.string()) }),
   z.object({ kind: z.literal('linkage'), links: z.record(z.string(), z.array(LinkageLinkSchema)) }),
+  z.object({ kind: z.literal('numeric'), raw: z.string(), value: z.number().nullable() }),
+  z.object({ kind: z.literal('complex'), choices: z.record(z.string(), z.enum(['yes', 'no'])) }),
 ]);
 
 export const ScoreSummarySchema = z.object({

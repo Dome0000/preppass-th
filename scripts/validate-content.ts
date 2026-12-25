@@ -123,6 +123,38 @@ function validateQuestionSemantics(q: Question, blueprint: ExamBlueprint, errors
         }
       }
     }
+  } else if (q.type === 'numeric-input') {
+    const min = q.minValue ?? 0;
+    const max = q.maxValue ?? 9999.99;
+    if (q.answerValue < 0 || q.answerValue > 9999.99) {
+      errors.push(`[${q.id}] numeric-input answerValue (${q.answerValue}) must be in 0–9999.99`);
+    }
+    if (q.answerValue < min || q.answerValue > max) {
+      errors.push(
+        `[${q.id}] numeric-input answerValue (${q.answerValue}) outside [${min}, ${max}]`,
+      );
+    }
+    if (q.figureSvg) {
+      if (!q.figureSvg.includes('<svg') || q.figureSvg.toLowerCase().includes('<script')) {
+        errors.push(`[${q.id}] Invalid or unsafe figureSvg`);
+      }
+      if (!q.figureAltTh) {
+        errors.push(`[${q.id}] figureSvg requires figureAltTh for accessibility`);
+      }
+    }
+  } else if (q.type === 'complex-mcq') {
+    const stIds = new Set(q.statements.map((s) => s.id));
+    if (stIds.size !== 3) {
+      errors.push(`[${q.id}] complex-mcq must have 3 statements with unique IDs`);
+    }
+    if (q.figureSvg) {
+      if (!q.figureSvg.includes('<svg') || q.figureSvg.toLowerCase().includes('<script')) {
+        errors.push(`[${q.id}] Invalid or unsafe figureSvg`);
+      }
+      if (!q.figureAltTh) {
+        errors.push(`[${q.id}] figureSvg requires figureAltTh for accessibility`);
+      }
+    }
   }
 }
 
@@ -148,6 +180,29 @@ async function main(): Promise<void> {
       errors.push(
         `[Blueprint:${bp.exam}] totalItems (${bp.totalItems}) !== sum of section itemCounts (${sumSectionItems})`,
       );
+    }
+    const anyPointsPerItem = bp.parts.some((p) =>
+      p.sections.some((s) => typeof s.pointsPerItem === 'number'),
+    );
+    if (anyPointsPerItem) {
+      let totalWeightedPts = 0;
+      for (const part of bp.parts) {
+        const partPts = part.sections.reduce(
+          (acc, s) => acc + s.itemCount * (s.pointsPerItem ?? 0),
+          0,
+        );
+        if (Math.abs(partPts - part.maxScore) > 1e-6) {
+          errors.push(
+            `[Blueprint:${bp.exam}/${part.id}] sum(itemCount * pointsPerItem) = ${partPts} !== part.maxScore (${part.maxScore})`,
+          );
+        }
+        totalWeightedPts += partPts;
+      }
+      if (Math.abs(totalWeightedPts - bp.maxScore) > 1e-6) {
+        errors.push(
+          `[Blueprint:${bp.exam}] total pointsPerItem sum (${totalWeightedPts}) !== maxScore (${bp.maxScore})`,
+        );
+      }
     }
 
     const pack = await loadExamContent(entry.exam);

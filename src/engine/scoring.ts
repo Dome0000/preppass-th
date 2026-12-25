@@ -9,7 +9,7 @@ import type {
   SectionScoreBreakdown,
   TopicScoreBreakdown,
 } from '@/lib/schema';
-import { computeEstimatedTScore } from '@/lib/utils';
+import { computeEstimatedTScore, parseTcasNumericInput } from '@/lib/utils';
 
 export interface ItemScoreResult {
   earned: number;
@@ -60,6 +60,46 @@ export function scoreQuestion(
   if (question.type === 'mcq' || question.type === 'figure-mcq') {
     const earned = answer?.kind === 'single' && answer.choiceId === question.answer ? 1 : 0;
     return { earned, possible: 1, isFullCredit: earned === 1 };
+  }
+
+  if (question.type === 'numeric-input') {
+    if (answer?.kind !== 'numeric') {
+      return { earned: 0, possible: 1, isFullCredit: false };
+    }
+    const min = question.minValue ?? 0;
+    const max = question.maxValue ?? 9999.99;
+    const dec = question.decimalPlaces ?? 2;
+    const parsed = parseTcasNumericInput(answer.raw, min, max, dec);
+    const given =
+      parsed.value !== null
+        ? parsed.value
+        : answer.value !== null &&
+            Number.isFinite(answer.value) &&
+            answer.value >= min - 1e-9 &&
+            answer.value <= max + 1e-9
+          ? answer.value
+          : null;
+    if (given === null) {
+      return { earned: 0, possible: 1, isFullCredit: false };
+    }
+    const tolerance = question.tolerance ?? 0.005;
+    const isMatch = Math.abs(given - question.answerValue) <= tolerance + 1e-9;
+    return { earned: isMatch ? 1 : 0, possible: 1, isFullCredit: isMatch };
+  }
+
+  if (question.type === 'complex-mcq') {
+    if (answer?.kind !== 'complex') {
+      return { earned: 0, possible: 1, isFullCredit: false };
+    }
+    let matched = 0;
+    for (const st of question.statements) {
+      if (answer.choices[st.id] === st.answer) {
+        matched += 1;
+      }
+    }
+    if (matched === 3) return { earned: 1, possible: 1, isFullCredit: true };
+    if (matched === 2) return { earned: 0.5, possible: 1, isFullCredit: false };
+    return { earned: 0, possible: 1, isFullCredit: false };
   }
 
   if (question.type === 'weighted-sjt') {
@@ -154,6 +194,10 @@ export function isQuestionAnswered(
         : Object.keys(answer.subAnswers).length > 0;
     case 'linkage':
       return Object.values(answer.links).some((arr) => arr.length > 0);
+    case 'numeric':
+      return answer.raw.trim().length > 0 && answer.value !== null;
+    case 'complex':
+      return Object.keys(answer.choices).length > 0;
   }
 }
 
@@ -230,10 +274,19 @@ export function scoreExamSession(
   >();
   const partMap = new Map<
     string,
-    { exam: string; partId: string; earned: number; possible: number }
+    {
+      exam: string;
+      partId: string;
+      earned: number;
+      possible: number;
+      weightedEarned: number;
+      weightedPossible: number;
+      allHavePointsPerItem: boolean;
+    }
   >();
 
   const sectionTitleLookup = new Map<string, string>();
+  const sectionPointsLookup = new Map<string, number | undefined>();
   const blueprintCache = new Map<string, ExamBlueprint | undefined>();
   const registerBlueprint = (examId: string, bp: ExamBlueprint | undefined) => {
     blueprintCache.set(examId, bp);
@@ -241,6 +294,7 @@ export function scoreExamSession(
     for (const part of bp.parts) {
       for (const sec of part.sections) {
         sectionTitleLookup.set(`${examId}:${sec.id}`, sec.titleTh);
+        sectionPointsLookup.set(`${examId}:${sec.id}`, sec.pointsPerItem);
       }
     }
   };
@@ -266,19 +320,34 @@ export function scoreExamSession(
     rawEarned += itemResult.earned;
     rawPossible += itemResult.possible;
 
+    const secKey = `${q.exam}:${q.section}`;
+    const pointsPerItem = sectionPointsLookup.get(secKey);
+    const hasPointsPerItem = typeof pointsPerItem === 'number' && pointsPerItem > 0;
+    const itemWeightedPossible = hasPointsPerItem ? itemCount * pointsPerItem : itemResult.possible;
+    const itemWeightedEarned = hasPointsPerItem
+      ? itemResult.possible > 0
+        ? (itemResult.earned / itemResult.possible) * itemWeightedPossible
+        : 0
+      : itemResult.earned;
+
     const partKey = `${q.exam}::${q.part}`;
     const partEntry = partMap.get(partKey) ?? {
       exam: q.exam,
       partId: q.part,
       earned: 0,
       possible: 0,
+      weightedEarned: 0,
+      weightedPossible: 0,
+      allHavePointsPerItem: true,
     };
     partEntry.earned += itemResult.earned;
     partEntry.possible += itemResult.possible;
+    partEntry.weightedEarned += itemWeightedEarned;
+    partEntry.weightedPossible += itemWeightedPossible;
+    partEntry.allHavePointsPerItem = partEntry.allHavePointsPerItem && hasPointsPerItem;
     partMap.set(partKey, partEntry);
 
     const elapsedMs = session.perItemMs[q.id] ?? 0;
-    const secKey = `${q.exam}:${q.section}`;
     const secEntry = sectionMap.get(secKey) ?? {
       sectionId: q.section,
       titleTh: sectionTitleLookup.get(secKey) ?? q.section,
@@ -288,8 +357,8 @@ export function scoreExamSession(
       totalCount: 0,
       totalMs: 0,
     };
-    secEntry.earned += itemResult.earned;
-    secEntry.possible += itemResult.possible;
+    secEntry.earned += hasPointsPerItem ? itemWeightedEarned : itemResult.earned;
+    secEntry.possible += hasPointsPerItem ? itemWeightedPossible : itemResult.possible;
     if (q.type === 'passage-group') {
       const subAnswers = ans?.kind === 'passage' ? ans.subAnswers : {};
       secEntry.correctCount += q.subQuestions.filter((sub) =>
@@ -310,15 +379,28 @@ export function scoreExamSession(
       possible: 0,
       count: 0,
     };
-    topicEntry.earned += itemResult.earned;
-    topicEntry.possible += itemResult.possible;
+    topicEntry.earned += hasPointsPerItem ? itemWeightedEarned : itemResult.earned;
+    topicEntry.possible += hasPointsPerItem ? itemWeightedPossible : itemResult.possible;
     topicEntry.count += itemCount;
     topicMap.set(topicKey, topicEntry);
   }
 
+  const getPartRatio = (entry: {
+    earned: number;
+    possible: number;
+    weightedEarned: number;
+    weightedPossible: number;
+    allHavePointsPerItem: boolean;
+  }): number => {
+    if (entry.allHavePointsPerItem && entry.weightedPossible > 0) {
+      return entry.weightedEarned / entry.weightedPossible;
+    }
+    return entry.possible > 0 ? entry.earned / entry.possible : 0;
+  };
+
   // Compute properly weighted official score & ratio:
   // - combined-mock: sum each exam's part.maxScore-weighted score (e.g. TGAT1 100 + TGAT2 100 + TGAT3 100 = 300)
-  // - mock: weight each part present by its blueprint part.maxScore (e.g. TPAT1 100 + 100 + 100 = 300)
+  // - mock: weight each part present by its blueprint part.maxScore (and section pointsPerItem inside each part when present)
   // - custom-mock: weight each question equally (mean of earned/possible) so mixed weights don't skew
   let officialScore = 0;
   let officialMaxScore = 100;
@@ -334,7 +416,7 @@ export function scoreExamSession(
         for (const p of bp.parts) {
           const entry = partMap.get(`${examId}::${p.id}`);
           if (entry && entry.possible > 0) {
-            totalWeightedEarned += (entry.earned / entry.possible) * p.maxScore;
+            totalWeightedEarned += getPartRatio(entry) * p.maxScore;
             totalWeightedMax += p.maxScore;
           }
         }
@@ -362,7 +444,9 @@ export function scoreExamSession(
   } else if (primaryBlueprint) {
     if (session.partId) {
       const part = primaryBlueprint.parts.find((p) => p.id === session.partId);
+      const entry = partMap.get(`${primaryBlueprint.exam}::${session.partId}`);
       officialMaxScore = part?.maxScore ?? 100;
+      ratio = entry ? getPartRatio(entry) : ratio;
       officialScore = Number((ratio * officialMaxScore).toFixed(2));
     } else {
       let weightedEarned = 0;
@@ -370,7 +454,7 @@ export function scoreExamSession(
       for (const p of primaryBlueprint.parts) {
         const entry = partMap.get(`${primaryBlueprint.exam}::${p.id}`);
         if (entry && entry.possible > 0) {
-          weightedEarned += (entry.earned / entry.possible) * p.maxScore;
+          weightedEarned += getPartRatio(entry) * p.maxScore;
           weightedMax += p.maxScore;
         }
       }

@@ -135,4 +135,62 @@ describe('IndexedDB Export / Import Round-Trip', () => {
     expect((await db.bookmarks.get('lesson:tgat1-l1'))?.titleTh).toBe('บทเรียนทดสอบ');
     expect((await db.sessions.get('sess-rt-1'))?.titleTh).toBe('TGAT1 Mock 1');
   });
+
+  it('imports v1.0 profiles without alevelExamDate and round-trips v1.1 numeric/complex answers', async () => {
+    await resetAllData();
+    const v1Payload = {
+      app: 'preppass-th',
+      schemaVersion: 1,
+      exportedAt: '2026-12-23T00:00:00.000Z',
+      profile: {
+        id: 'default',
+        onboardingDone: true,
+        targetExams: ['tgat1', 'alevel-math1'],
+        examDate: '2027-12-12',
+        dailyGoal: 25,
+        targetScores: { tgat1: 80 },
+        currentStreak: 2,
+        longestStreak: 5,
+        lastStudyDate: '2026-12-24',
+      },
+      sessions: [
+        {
+          id: 'sess-v11',
+          exam: 'alevel-math1',
+          titleTh: 'A-Level Math 1',
+          mode: 'mock',
+          status: 'completed',
+          questionIds: ['q-num', 'q-cpx'],
+          currentIndex: 1,
+          answers: {
+            'q-num': { kind: 'numeric', raw: '0012.50', value: 12.5 },
+            'q-cpx': { kind: 'complex', choices: { '1': 'yes', '2': 'no', '3': 'yes' } },
+          },
+          flaggedIds: [],
+          timeLimitSec: 5400,
+          remainingSec: 100,
+          startedAt: 1_700_000_000_000,
+          lastSavedAt: 1_700_000_100_000,
+          perItemMs: {},
+        },
+      ],
+      itemHistory: [],
+      srsCards: [],
+      bookmarks: [],
+      lessonProgress: [],
+    };
+
+    await importAllData(JSON.stringify(v1Payload));
+    const prof = await db.profile.get('default');
+    expect(prof?.alevelExamDate).toBe('2027-03-14');
+    expect(prof?.targetScores['alevel-math1']).toBe(60);
+    expect(prof?.targetScores.tgat1).toBe(80);
+
+    const sess = await db.sessions.get('sess-v11');
+    expect(sess?.answers['q-num']).toEqual({ kind: 'numeric', raw: '0012.50', value: 12.5 });
+    expect(sess?.answers['q-cpx']).toEqual({
+      kind: 'complex',
+      choices: { '1': 'yes', '2': 'no', '3': 'yes' },
+    });
+  });
 });

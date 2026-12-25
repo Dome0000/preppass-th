@@ -9,10 +9,13 @@ import {
   scoreQuestion,
 } from '@/engine/scoring';
 import type {
+  ComplexMcqQuestion,
+  ExamBlueprint,
   ExamSessionRecord,
   FigureMcqQuestion,
   LinkageQuestion,
   McqQuestion,
+  NumericInputQuestion,
   PassageGroupQuestion,
   WeightedSjtQuestion,
 } from '@/lib/schema';
@@ -555,5 +558,211 @@ describe('Scoring Engine', () => {
     expect(countAnsweredItems(samplePassage, partialAnswer)).toBe(1);
     expect(countUnansweredItems(samplePassage, partialAnswer)).toBe(1);
     expect(countUnansweredItems(samplePassage, undefined)).toBe(2);
+  });
+
+  it('scores numeric-input accurately across exact, tolerance, leading zeros, blank, and out-of-range', () => {
+    const numQ: NumericInputQuestion = {
+      id: 'test-num-1',
+      exam: 'alevel-math1',
+      pool: 'mock',
+      mockSetId: 'm1',
+      part: 'part1-math1',
+      section: 'math1-numeric',
+      topic: 'Calculus',
+      subtopic: 'numeric-problem-solving',
+      difficulty: 4,
+      type: 'numeric-input',
+      stem: 'จงหาค่าของ $\\int_0^5 x\\,dx$',
+      answerValue: 12.5,
+      tolerance: 0.005,
+      unitTh: 'หน่วย',
+      explanation: { summary: '12.50', distractors: {} },
+      tips: [],
+      tags: [],
+      estimatedSeconds: 120,
+      source: 'original',
+      version: 1,
+    };
+
+    expect(scoreQuestion(numQ, { kind: 'numeric', raw: '12.5', value: 12.5 })).toEqual({
+      earned: 1,
+      possible: 1,
+      isFullCredit: true,
+    });
+    expect(scoreQuestion(numQ, { kind: 'numeric', raw: '0012.50', value: 12.5 }).earned).toBe(1);
+    expect(scoreQuestion(numQ, { kind: 'numeric', raw: '12.504', value: 12.504 }).earned).toBe(1);
+    expect(scoreQuestion(numQ, { kind: 'numeric', raw: '12.51', value: 12.51 }).earned).toBe(0);
+    expect(scoreQuestion(numQ, { kind: 'numeric', raw: '', value: null }).earned).toBe(0);
+    expect(scoreQuestion(numQ, { kind: 'numeric', raw: '-12.5', value: -12.5 }).earned).toBe(0);
+    expect(scoreQuestion(numQ, { kind: 'numeric', raw: 'abc', value: null }).earned).toBe(0);
+    expect(scoreQuestion(numQ, { kind: 'numeric', raw: '10000', value: 10000 }).earned).toBe(0);
+    expect(countAnsweredItems(numQ, { kind: 'numeric', raw: '12.5', value: 12.5 })).toBe(1);
+    expect(countAnsweredItems(numQ, { kind: 'numeric', raw: '', value: null })).toBe(0);
+  });
+
+  it('scores complex-mcq with official MyTCAS partial credit (3/3=1.0, 2/3=0.5, <=1/3=0.0)', () => {
+    const cpxQ: ComplexMcqQuestion = {
+      id: 'test-cpx-1',
+      exam: 'alevel-bio',
+      pool: 'mock',
+      mockSetId: 'm1',
+      part: 'part1-bio',
+      section: 'bio-complex',
+      topic: 'Cell Biology',
+      subtopic: 'bio-complex-analysis',
+      difficulty: 4,
+      type: 'complex-mcq',
+      stem: 'พิจารณาข้อความต่อไปนี้',
+      statements: [
+        { id: '1', text: 'ข้อความ 1', answer: 'yes' },
+        { id: '2', text: 'ข้อความ 2', answer: 'no' },
+        { id: '3', text: 'ข้อความ 3', answer: 'yes' },
+      ],
+      explanation: { summary: '1 ใช่, 2 ไม่ใช่, 3 ใช่', distractors: {} },
+      tips: [],
+      tags: [],
+      estimatedSeconds: 120,
+      source: 'original',
+      version: 1,
+    };
+
+    // 3/3 -> 1.0
+    expect(
+      scoreQuestion(cpxQ, { kind: 'complex', choices: { '1': 'yes', '2': 'no', '3': 'yes' } }),
+    ).toEqual({ earned: 1, possible: 1, isFullCredit: true });
+
+    // 2/3 -> 0.5
+    expect(
+      scoreQuestion(cpxQ, { kind: 'complex', choices: { '1': 'yes', '2': 'no', '3': 'no' } }),
+    ).toEqual({ earned: 0.5, possible: 1, isFullCredit: false });
+
+    // 1/3 -> 0
+    expect(
+      scoreQuestion(cpxQ, { kind: 'complex', choices: { '1': 'yes', '2': 'yes', '3': 'no' } }),
+    ).toEqual({ earned: 0, possible: 1, isFullCredit: false });
+
+    // 0/3 -> 0
+    expect(
+      scoreQuestion(cpxQ, { kind: 'complex', choices: { '1': 'no', '2': 'yes', '3': 'no' } }),
+    ).toEqual({ earned: 0, possible: 1, isFullCredit: false });
+  });
+
+  it('scores mixed pointsPerItem A-Level sessions accurately (Math1, Chem, Applied Sci, Bio)', () => {
+    // Applied Sci: 26 MCQ × 3.2 (83.2) + 4 Complex × 4.2 (16.8) = 100.00
+    const sciBp: ExamBlueprint = {
+      exam: 'alevel-sci',
+      code: 'A-Level 63',
+      titleTh: 'วิทยาศาสตร์ประยุกต์',
+      titleEn: 'Applied Science',
+      category: 'alevel',
+      accentToken: 'cyan',
+      totalItems: 30,
+      totalTimeMin: 90,
+      maxScore: 100,
+      coverageReady: false,
+      source: 'mytcas',
+      lastVerified: '2026-12-25',
+      parts: [
+        {
+          id: 'part1-sci',
+          titleTh: 'วิทยาศาสตร์ประยุกต์',
+          timeLimitMin: 90,
+          maxScore: 100,
+          order: 1,
+          sections: [
+            {
+              id: 'sci-mcq',
+              titleTh: 'ปรนัย',
+              itemCount: 26,
+              choiceCount: 5,
+              scoringMode: 'mcq',
+              pointsPerItem: 3.2,
+              order: 1,
+              subtopics: [{ id: 'biological-science', titleTh: 'ชีวภาพ', targetPracticeCount: 15 }],
+            },
+            {
+              id: 'sci-complex',
+              titleTh: 'เลือกตอบเชิงซ้อน',
+              itemCount: 4,
+              choiceCount: 0,
+              scoringMode: 'complex-mcq',
+              pointsPerItem: 4.2,
+              order: 2,
+              subtopics: [
+                { id: 'sci-complex-analysis', titleTh: 'เชิงซ้อน', targetPracticeCount: 15 },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+
+    const mcqs: McqQuestion[] = Array.from({ length: 26 }, (_, i) => ({
+      ...sampleMcq,
+      id: `sci-m-${i}`,
+      exam: 'alevel-sci',
+      part: 'part1-sci',
+      section: 'sci-mcq',
+      subtopic: 'biological-science',
+    }));
+    const complexes: ComplexMcqQuestion[] = Array.from({ length: 4 }, (_, i) => ({
+      id: `sci-c-${i}`,
+      exam: 'alevel-sci',
+      pool: 'mock',
+      mockSetId: 'm1',
+      part: 'part1-sci',
+      section: 'sci-complex',
+      topic: 'Complex',
+      subtopic: 'sci-complex-analysis',
+      difficulty: 4,
+      type: 'complex-mcq',
+      stem: 'พิจารณา',
+      statements: [
+        { id: '1', text: '1', answer: 'yes' },
+        { id: '2', text: '2', answer: 'no' },
+        { id: '3', text: '3', answer: 'yes' },
+      ],
+      explanation: { summary: 'ok', distractors: {} },
+      tips: [],
+      tags: [],
+      estimatedSeconds: 120,
+      source: 'original',
+      version: 1,
+    }));
+
+    const questions = [...mcqs, ...complexes];
+    const answers: ExamSessionRecord['answers'] = {};
+    for (const m of mcqs) answers[m.id] = { kind: 'single', choiceId: 'A' }; // 26 * 3.2 = 83.2
+    answers[complexes[0].id] = { kind: 'complex', choices: { '1': 'yes', '2': 'no', '3': 'yes' } }; // 4.2
+    answers[complexes[1].id] = { kind: 'complex', choices: { '1': 'yes', '2': 'no', '3': 'yes' } }; // 4.2
+    answers[complexes[2].id] = { kind: 'complex', choices: { '1': 'yes', '2': 'no', '3': 'no' } }; // 2/3 -> 2.1
+    answers[complexes[3].id] = { kind: 'complex', choices: { '1': 'no', '2': 'yes', '3': 'no' } }; // 0/3 -> 0
+    // Expected total = 83.2 + 4.2 + 4.2 + 2.1 + 0 = 93.7
+
+    const session: ExamSessionRecord = {
+      id: 'sess-sci-1',
+      exam: 'alevel-sci',
+      titleTh: 'Applied Sci Mock',
+      mode: 'mock',
+      status: 'completed',
+      questionIds: questions.map((q) => q.id),
+      currentIndex: 0,
+      answers,
+      flaggedIds: [],
+      timeLimitSec: 5400,
+      remainingSec: 100,
+      startedAt: 0,
+      lastSavedAt: 1000,
+      completedAt: 1000,
+      perItemMs: {},
+    };
+
+    const summary = scoreExamSession(session, questions, sciBp);
+    expect(summary.officialMaxScore).toBe(100);
+    expect(summary.officialScore).toBe(93.7);
+    expect(summary.scaled100).toBe(93.7);
+    const complexSec = summary.sectionBreakdown.find((s) => s.sectionId === 'sci-complex');
+    expect(complexSec?.earned).toBe(10.5);
+    expect(complexSec?.possible).toBe(16.8);
   });
 });

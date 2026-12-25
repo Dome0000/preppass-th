@@ -75,6 +75,64 @@ export function computeEstimatedTScore(
   return { tScore, percentile };
 }
 
+export interface ParsedNumericInput {
+  value: number | null;
+  errorKey?: 'invalid' | 'outOfRange' | 'tooManyDecimals';
+}
+
+/**
+ * Parses a TCAS A-Level numeric-input string (0.00–9999.99, up to 2 decimal places).
+ * Accepts leading zeros (e.g. "0012.50") and ignores surrounding spaces.
+ */
+export function parseTcasNumericInput(
+  raw: string,
+  minValue = 0,
+  maxValue = 9999.99,
+  maxDecimalPlaces = 2,
+): ParsedNumericInput {
+  const trimmed = raw.trim().replace(/,/g, '');
+  if (!trimmed) return { value: null };
+  if (!/^\d+(\.\d*)?$|^\.\d+$/.test(trimmed)) {
+    return { value: null, errorKey: 'invalid' };
+  }
+  const dotIdx = trimmed.indexOf('.');
+  if (dotIdx !== -1 && trimmed.length - dotIdx - 1 > maxDecimalPlaces) {
+    return { value: null, errorKey: 'tooManyDecimals' };
+  }
+  const num = Number(trimmed);
+  if (!Number.isFinite(num)) {
+    return { value: null, errorKey: 'invalid' };
+  }
+  if (num < minValue - 1e-9 || num > maxValue + 1e-9) {
+    return { value: null, errorKey: 'outOfRange' };
+  }
+  return { value: num };
+}
+
+/** Formats a numeric value into the TCAS 6-box grid-in layout: [X][X][X][X] . [X][X] */
+export function formatTcasSixBox(value: number | null): {
+  intDigits: string[];
+  decDigits: string[];
+  formatted: string;
+} {
+  if (value === null || !Number.isFinite(value) || value < 0 || value > 9999.99) {
+    return {
+      intDigits: ['', '', '', ''],
+      decDigits: ['', ''],
+      formatted: '----.--',
+    };
+  }
+  const fixed = value.toFixed(2);
+  const [intPartRaw, decPartRaw = '00'] = fixed.split('.');
+  const paddedInt = intPartRaw.padStart(4, '0').slice(-4);
+  const paddedDec = decPartRaw.padEnd(2, '0').slice(0, 2);
+  return {
+    intDigits: paddedInt.split(''),
+    decDigits: paddedDec.split(''),
+    formatted: `${paddedInt}.${paddedDec}`,
+  };
+}
+
 export function getExamAccentClasses(token: AccentToken): {
   badge: string;
   border: string;
@@ -121,6 +179,62 @@ export function getExamAccentClasses(token: AccentToken): {
         border: 'border-l-amber-600 dark:border-l-amber-400',
         bar: 'bg-amber-600 dark:bg-amber-400',
         text: 'text-amber-700 dark:text-amber-300',
+      };
+    case 'indigo':
+      return {
+        badge:
+          'bg-indigo-50 text-indigo-800 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-200 dark:border-indigo-800',
+        border: 'border-l-indigo-600 dark:border-l-indigo-400',
+        bar: 'bg-indigo-600 dark:bg-indigo-400',
+        text: 'text-indigo-700 dark:text-indigo-300',
+      };
+    case 'emerald':
+      return {
+        badge:
+          'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-200 dark:border-emerald-800',
+        border: 'border-l-emerald-600 dark:border-l-emerald-400',
+        bar: 'bg-emerald-600 dark:bg-emerald-400',
+        text: 'text-emerald-700 dark:text-emerald-300',
+      };
+    case 'cyan':
+      return {
+        badge:
+          'bg-cyan-50 text-cyan-800 border-cyan-200 dark:bg-cyan-950/60 dark:text-cyan-200 dark:border-cyan-800',
+        border: 'border-l-cyan-600 dark:border-l-cyan-400',
+        bar: 'bg-cyan-600 dark:bg-cyan-400',
+        text: 'text-cyan-700 dark:text-cyan-300',
+      };
+    case 'orange':
+      return {
+        badge:
+          'bg-orange-50 text-orange-800 border-orange-200 dark:bg-orange-950/60 dark:text-orange-200 dark:border-orange-800',
+        border: 'border-l-orange-600 dark:border-l-orange-400',
+        bar: 'bg-orange-600 dark:bg-orange-400',
+        text: 'text-orange-700 dark:text-orange-300',
+      };
+    case 'fuchsia':
+      return {
+        badge:
+          'bg-fuchsia-50 text-fuchsia-800 border-fuchsia-200 dark:bg-fuchsia-950/60 dark:text-fuchsia-200 dark:border-fuchsia-800',
+        border: 'border-l-fuchsia-600 dark:border-l-fuchsia-400',
+        bar: 'bg-fuchsia-600 dark:bg-fuchsia-400',
+        text: 'text-fuchsia-700 dark:text-fuchsia-300',
+      };
+    case 'sky':
+      return {
+        badge:
+          'bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-950/60 dark:text-sky-200 dark:border-sky-800',
+        border: 'border-l-sky-600 dark:border-l-sky-400',
+        bar: 'bg-sky-600 dark:bg-sky-400',
+        text: 'text-sky-700 dark:text-sky-300',
+      };
+    case 'slate':
+      return {
+        badge:
+          'bg-slate-100 text-slate-800 border-slate-300 dark:bg-slate-800/80 dark:text-slate-200 dark:border-slate-600',
+        border: 'border-l-slate-600 dark:border-l-slate-400',
+        bar: 'bg-slate-600 dark:bg-slate-400',
+        text: 'text-slate-700 dark:text-slate-300',
       };
   }
 }
